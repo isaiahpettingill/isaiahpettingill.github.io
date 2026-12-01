@@ -18,6 +18,22 @@
     width: min(48vmin, 13rem);
     min-width: 6rem;
     aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .spinner:focus-visible {
+    outline: 2px solid #282046;
+    outline-offset: 0.5rem;
+  }
+
+  .motion {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
     animation: sway 5.3s ease-in-out infinite alternate;
   }
 
@@ -63,19 +79,41 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .spinner, .orbit, .core { animation: none; }
+    .motion, .orbit, .core { animation: none; }
   }
 </style>
-<main class="spinner" role="img" aria-label="A lopsided orbit of colorful dots">
-  <div class="orbit" aria-hidden="true">
-    <i class="dot" style="--angle: 0deg; --color: #f14856"></i>
-    <i class="dot" style="--angle: 45deg; --color: #ff8d29; --size: 15%"></i>
-    <i class="dot" style="--angle: 90deg; --color: #fbc32e"></i>
-    <i class="dot" style="--angle: 135deg; --color: #86b741; --size: 19%"></i>
-    <i class="dot" style="--angle: 180deg; --color: #17aa98"></i>
-    <i class="dot" style="--angle: 225deg; --color: #289ce4; --size: 16%"></i>
-    <i class="dot" style="--angle: 270deg; --color: #7758e2"></i>
-    <i class="dot" style="--angle: 315deg; --color: #e85bba; --size: 19%"></i>
-  </div>
-  <i class="dot core" aria-hidden="true"></i>
-</main>
+<button class="spinner" type="button" aria-label="Play welcome message">
+  <span class="motion" aria-hidden="true">
+    <span class="orbit">
+      <i class="dot" style="--angle: 0deg; --color: #f14856"></i>
+      <i class="dot" style="--angle: 45deg; --color: #ff8d29; --size: 15%"></i>
+      <i class="dot" style="--angle: 90deg; --color: #fbc32e"></i>
+      <i class="dot" style="--angle: 135deg; --color: #86b741; --size: 19%"></i>
+      <i class="dot" style="--angle: 180deg; --color: #17aa98"></i>
+      <i class="dot" style="--angle: 225deg; --color: #289ce4; --size: 16%"></i>
+      <i class="dot" style="--angle: 270deg; --color: #7758e2"></i>
+      <i class="dot" style="--angle: 315deg; --color: #e85bba; --size: 19%"></i>
+    </span>
+    <i class="dot core"></i>
+  </span>
+</button>
+<audio src="welcome.mp3" autoplay preload="auto"></audio>
+<script>
+  const spinner = document.querySelector('.spinner');
+  const welcome = document.querySelector('audio');
+
+  function updateLabel() {
+    spinner.setAttribute('aria-label', welcome.paused ? 'Play welcome message' : 'Pause welcome message');
+  }
+
+  for (const event of ['play', 'pause', 'ended']) {
+    welcome.addEventListener(event, updateLabel);
+  }
+
+  updateLabel();
+
+  spinner.addEventListener('click', () => {
+    if (welcome.paused) welcome.play().catch(() => {});
+    else welcome.pause();
+  });
+</script>
