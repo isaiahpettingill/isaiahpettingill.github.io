@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isaiah Pettingill</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    background: #fffdf7;
+  }
+
+  .spinner {
+    position: relative;
+    width: min(48vmin, 13rem);
+    min-width: 6rem;
+    aspect-ratio: 1;
+    animation: sway 5.3s ease-in-out infinite alternate;
+  }
+
+  .orbit {
+    position: absolute;
+    inset: 0;
+    animation: spin 8s linear infinite;
+  }
+
+  .dot {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--size, 17%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color);
+    transform: translate(-50%, -50%);
+  }
+
+  .orbit .dot {
+    transform: translate(-50%, -50%)
+      rotate(var(--angle)) translateY(-215%) rotate(calc(-1 * var(--angle)));
+  }
+
+  .core {
+    --size: 12%;
+    --color: #282046;
+    animation: drift 3.7s ease-in-out infinite alternate;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(1turn); }
+  }
+
+  @keyframes sway {
+    from { transform: matrix(1, .17, -.12, .64, 0, 0); }
+    to { transform: matrix(.67, -.19, .18, 1, 0, 0); }
+  }
+
+  @keyframes drift {
+    from { transform: translate(-145%, -75%) scale(.73); }
+    to { transform: translate(50%, 20%) scale(1.22); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner, .orbit, .core { animation: none; }
+  }
+</style>
+<main class="spinner" role="img" aria-label="A lopsided orbit of colorful dots">
+  <div class="orbit" aria-hidden="true">
+    <i class="dot" style="--angle: 0deg; --color: #f14856"></i>
+    <i class="dot" style="--angle: 45deg; --color: #ff8d29; --size: 15%"></i>
+    <i class="dot" style="--angle: 90deg; --color: #fbc32e"></i>
+    <i class="dot" style="--angle: 135deg; --color: #86b741; --size: 19%"></i>
+    <i class="dot" style="--angle: 180deg; --color: #17aa98"></i>
+    <i class="dot" style="--angle: 225deg; --color: #289ce4; --size: 16%"></i>
+    <i class="dot" style="--angle: 270deg; --color: #7758e2"></i>
+    <i class="dot" style="--angle: 315deg; --color: #e85bba; --size: 19%"></i>
+  </div>
+  <i class="dot core" aria-hidden="true"></i>
+</main>
