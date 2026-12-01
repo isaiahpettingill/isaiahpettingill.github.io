@@ -82,7 +82,7 @@
     .motion, .orbit, .core { animation: none; }
   }
 </style>
-<button class="spinner" type="button" aria-label="Play welcome message">
+<button class="spinner" type="button" aria-label="Play welcome loop">
   <span class="motion" aria-hidden="true">
     <span class="orbit">
       <i class="dot" style="--angle: 0deg; --color: #f14856"></i>
@@ -97,13 +97,13 @@
     <i class="dot core"></i>
   </span>
 </button>
-<audio src="welcome.mp3" autoplay preload="auto"></audio>
+<audio src="welcome.mp3?v=2" autoplay loop preload="auto"></audio>
 <script>
   const spinner = document.querySelector('.spinner');
   const welcome = document.querySelector('audio');
 
   function updateLabel() {
-    spinner.setAttribute('aria-label', welcome.paused ? 'Play welcome message' : 'Pause welcome message');
+    spinner.setAttribute('aria-label', welcome.paused ? 'Play welcome loop' : 'Pause welcome loop');
   }
 
   for (const event of ['play', 'pause', 'ended']) {
