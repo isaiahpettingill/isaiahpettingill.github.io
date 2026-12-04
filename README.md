@@ -1,0 +1,69 @@
+# Isaiah Pettingill’s portfolio
+
+The public site is precompiled by Vite and SvelteKit into `build/` and served by GitHub Pages. Search runs in the browser against an index generated at build time.
+
+## Local CMS
+
+Use Node.js 24, Git, and the GitHub CLI. Authenticate with `gh auth login` for deployment verification.
+
+```sh
+npm ci
+npm run cms
+```
+
+Open [the local editor](http://127.0.0.1:4174). Select a page or create an article or project. The editor saves to the checkout and previews the same renderer the site uses. **Build** saves your open document and generates static HTML. **Publish** also commits content and media changes on `main`, pushes to `origin/main`, and waits for the GitHub Pages workflow. A draft is omitted from the website. Its files are visible in the GitHub repository if committed.
+
+## Editing with a terminal or coding agent
+
+Files in `content/pages/`, `content/articles/`, and `content/projects/` are the source of truth. Edit them directly or use the CLI. Use a lowercase hyphenated filename for each article or project.
+
+```sh
+npm run content -- list
+npm run content -- get pages about
+npm run content -- put articles my-article /path/to/article.md
+npm run content -- put projects analysis /path/to/metadata.md /path/to/report.html
+npm run content -- media /path/to/diagram.png
+npm run content -- render projects analysis
+npm run content -- status
+npm run content -- build
+npm run content -- publish "Publish analysis"
+```
+
+Article and project entries share this optional metadata. Supply a title, and include any other fields you want displayed.
+
+```yaml
+---
+title: Research notebook
+date: 2026-12-04
+categories: [Research, Notebooks]
+overview: A summary of the work and its results.
+github: https://github.com/OWNER/REPO
+project: https://example.com/
+credits: Contributor names
+license: MIT
+huggingface: https://huggingface.co/OWNER/MODEL
+kaggle: https://www.kaggle.com/OWNER/NOTEBOOK
+download: https://github.com/OWNER/REPO/releases
+itch: https://OWNER.itch.io/PROJECT
+---
+```
+
+The About page supports `photo`, `email`, `linkedin`, `handshake`, and `discord` (a handle or invite URL), plus a `socials` list of `label` and `url` pairs. Photo and media links can use root-relative paths such as `/media/diagram.png`.
+
+## Markdown, Quarto, and embeds
+
+Markdown supports GFM tables, task lists, code fences, footnotes, inline and display math, and Quarto-style callouts. For full Quarto features, render your source in Quarto first, then import the generated HTML. Set `format: quarto` in the front matter when editing by hand and put the rendered HTML beside the Markdown file with the same base name. The site extracts the document content and applies its typography and styles. Render with `embed-resources: true` to include figures, or use root-relative or hosted URLs. Script-driven Quarto widgets need a separately hosted embed.
+
+```markdown
+![Diagram](/media/diagram.png)
+
+{{< video "/media/demo.mp4" >}}
+
+{{< audio "/media/interview.mp3" >}}
+
+{{< iframe "https://example.com/embed" "Interactive demo" >}}
+
+{{< molab "https://molab.marimo.io/notebooks/NOTEBOOK_ID" "Interactive notebook" >}}
+```
+
+For molab or marimo, paste the iframe snippet from Share, or use its embeddable URL with the `molab` or `marimo` shortcode. Every iframe gets a **Fullscreen** link that opens its source directly in a new tab. The embed host controls whether it can be framed. Uploaded assets go to `static/media/` and are limited to 90 MiB each. The CMS also accepts raw HTML video and audio tags for sources and captions.

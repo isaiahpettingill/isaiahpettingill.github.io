@@ -1,0 +1,156 @@
+import { execFile } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { join, basename, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { collections, pageSlugs, parseEntry, serializeEntry, slugPattern } from '../src/lib/content/model.js';
+
+export const root = fileURLToPath(new URL('../', import.meta.url));
+export const mediaRoot = join(root, 'static/media');
+const contentRoot = join(root, 'content');
+const runFile = promisify(execFile);
+const git = (...args) => run('git', ...args);
+const managed = ['content', 'static/media'];
+
+export const mediaTypes = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.gif': 'image/gif', '.avif': 'image/avif',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.flac': 'audio/flac',
+  '.vtt': 'text/vtt'
+};
+const artifactLimit = 90 * 1024 * 1024;
+
+export async function run(command, ...args) {
+  try {
+    const { stdout, stderr } = await runFile(command, args, { cwd: root, maxBuffer: 4 * 1024 * 1024 });
+    return (stdout + stderr).trim();
+  } catch (error) {
+    throw new Error(((error.stdout || '') + (error.stderr || '')).trim() || error.message);
+  }
+}
+
+function paths(collection, slug) {
+  if (!collections.includes(collection) || typeof slug !== 'string' || !slugPattern.test(slug) ||
+    (collection === 'pages' && !pageSlugs.includes(slug))) throw new Error('Invalid collection or slug.');
+  const stem = join(contentRoot, collection, slug);
+  return { markdownPath: stem + '.md', htmlPath: stem + '.html' };
+}
+
+async function readOptional(path) {
+  try {
+    if (!(await lstat(path)).isFile()) throw new Error('Content and media must be regular files.');
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function readEntry(collection, slug) {
+  const { markdownPath, htmlPath } = paths(collection, slug);
+  const source = await readOptional(markdownPath);
+  if (source === null) return null;
+  const entry = parseEntry(source);
+  const quarto = entry.meta.format === 'quarto' ? await readOptional(htmlPath) || '' : '';
+  const revision = createHash('sha256').update(JSON.stringify([source, quarto])).digest('hex');
+  return { collection, slug, ...entry, quarto, revision };
+}
+
+export async function listContent() {
+  const entries = await Promise.all(collections.map(async (collection) => {
+    const files = await readdir(join(contentRoot, collection)).catch((error) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    return Promise.all(files.filter((file) => file.endsWith('.md')).map(async (file) => {
+      const { slug, meta, revision } = await readEntry(collection, basename(file, '.md'));
+      return { collection, slug, meta, revision };
+    }));
+  }));
+  return entries.flat();
+}
+
+let busy = false;
+export async function withWorkspace(task) {
+  if (busy) throw new Error('Another CMS operation is running. Try again in a moment.');
+  busy = true;
+  try { return await task(); } finally { busy = false; }
+}
+
+async function replaceFile(path, data) {
+  const temporary = path + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(temporary, data, { flag: 'wx' });
+    await rename(temporary, path);
+  } finally {
+    await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+  }
+}
+
+export async function saveEntry({ collection, slug, meta, markdown, quarto = '', revision = null }) {
+  const { markdownPath, htmlPath } = paths(collection, slug);
+  const source = serializeEntry(meta, markdown);
+  if (collection === 'pages' && meta.draft) throw new Error('Site pages cannot be drafts.');
+  const before = await readEntry(collection, slug);
+  if ((before?.revision ?? null) !== revision) throw new Error('This entry changed on disk. Reopen it before saving.');
+  if (meta.format === 'quarto' && !/<(?:html|body|main)(?:\s|>)/i.test(quarto)) throw new Error('Choose a rendered Quarto HTML document.');
+  await mkdir(join(contentRoot, collection), { recursive: true });
+  if (meta.format === 'quarto') await replaceFile(htmlPath, quarto);
+  await replaceFile(markdownPath, source);
+  if (meta.format !== 'quarto') await unlink(htmlPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+  return readEntry(collection, slug);
+}
+
+export async function addMedia(name, bytes) {
+  if (typeof name !== 'string') throw new Error('A filename is required.');
+  const extension = extname(name).toLowerCase();
+  if (!Object.hasOwn(mediaTypes, extension)) throw new Error('Unsupported image, audio, video, or caption format.');
+  if (!bytes.length || bytes.length > artifactLimit) throw new Error('Choose a nonempty file of at most 90 MiB.');
+  const stem = basename(name, extname(name)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'media';
+  const filename = `${stem}-${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}${extension}`;
+  await mkdir(mediaRoot, { recursive: true });
+  await replaceFile(join(mediaRoot, filename), bytes);
+  return { url: '/media/' + filename, type: mediaTypes[extension] };
+}
+
+export async function status() {
+  return { branch: await git('branch', '--show-current'), changes: await git('status', '--short', '--untracked-files=all') };
+}
+
+export async function build() {
+  return run('npm', 'run', 'build');
+}
+
+export async function publish(message = 'Publish site content', progress = () => {}) {
+  if ((await status()).branch !== 'main') throw new Error('Publish from the main branch.');
+  if (await git('diff', '--cached', '--name-only')) throw new Error('The Git index has staged changes. Commit or unstage them before publishing.');
+  progress('Building the static site…');
+  await build();
+  const changed = await git('status', '--porcelain', '--untracked-files=all', '--', ...managed);
+  if (changed) {
+    const paths = managed.filter((path) => changed.split('\n').some((line) => line.includes(path + '/')));
+    await git('add', '-A', '--', ...paths);
+    try {
+      await git('commit', '-m', message.trim() || 'Publish site content');
+    } catch (error) {
+      await git('reset', '-q', 'HEAD', '--', ...paths);
+      throw error;
+    }
+  }
+  const commit = await git('rev-parse', 'HEAD');
+  progress(`Pushing ${commit.slice(0, 7)} and checking GitHub Pages…`);
+  await git('push', 'origin', 'main');
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const runs = JSON.parse(await run('gh', 'run', 'list', '--workflow', 'pages.yml', '--branch', 'main',
+      '--commit', commit, '--limit', '1', '--json', 'databaseId,url'));
+    if (runs.length) {
+      await run('gh', 'run', 'watch', String(runs[0].databaseId), '--exit-status', '--interval', '5');
+      return { commit, workflow: runs[0].url };
+    }
+    await setTimeout(3000);
+  }
+  throw new Error(`Pushed ${commit.slice(0, 7)}, but GitHub Pages did not report a run for it yet.`);
+}

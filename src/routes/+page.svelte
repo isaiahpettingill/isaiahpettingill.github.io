@@ -1,5 +1,10 @@
+<script>
+  import ContentEntry from '#lib/content/ContentEntry.svelte';
+  let { data } = $props();
+</script>
+
 <svelte:head>
-  <title>Isaiah Pettingill</title>
+  <title>{data.entry.meta.title}</title>
 </svelte:head>
 
-<h1 class="font-heading text-5xl leading-tight font-semibold tracking-tight sm:text-7xl">Isaiah Pettingill</h1>
+<ContentEntry entry={data.entry} home />

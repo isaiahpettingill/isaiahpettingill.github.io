@@ -1,0 +1,47 @@
+import MiniSearch from 'minisearch';
+import { load } from 'cheerio';
+import { searchOptions } from './search.js';
+import { parseEntry } from './model.js';
+import { renderContent } from './render.js';
+
+const documents = import.meta.glob('/content/*/*.md', { eager: true, query: '?raw', import: 'default' });
+const quartoFiles = import.meta.glob('/content/*/*.html', { eager: true, query: '?raw', import: 'default' });
+
+export function getEntry(collection, slug, { includeDraft = false } = {}) {
+  const base = `/content/${collection}/${slug}`;
+  const source = documents[`${base}.md`];
+  if (!source) return null;
+  const entry = parseEntry(source);
+  if (entry.meta.draft && !includeDraft) return null;
+  const quarto = entry.meta.format === 'quarto' ? quartoFiles[`${base}.html`] : '';
+  if (entry.meta.format === 'quarto' && !quarto) throw new Error(`Missing Quarto HTML for ${collection}/${slug}.`);
+  return { slug, meta: entry.meta, html: renderContent({ ...entry, quarto }) };
+}
+
+export function listEntries(collection) {
+  return Object.entries(documents).flatMap(([file, source]) => {
+    if (!file.startsWith(`/content/${collection}/`)) return [];
+    const { meta } = parseEntry(source);
+    return meta.draft ? [] : [{ slug: file.split('/').at(-1).slice(0, -3), meta }];
+  }).sort((a, b) => String(b.meta.date || '').localeCompare(String(a.meta.date || '')) || a.meta.title.localeCompare(b.meta.title));
+}
+
+export function getCollection(collection) {
+  const entries = listEntries(collection);
+  const index = new MiniSearch(searchOptions);
+  index.addAll(entries.map(({ slug, meta }) => ({
+    slug,
+    title: meta.title,
+    overview: meta.overview || '',
+    categories: (meta.categories || []).join(' '),
+    body: searchText(getEntry(collection, slug).html)
+  })));
+  return { entries, searchIndex: JSON.stringify(index) };
+}
+
+function searchText(html) {
+  const $ = load(html);
+  $('a.embed-fullscreen').remove();
+  $('address, aside, blockquote, dd, div, dt, figcaption, h1, h2, h3, h4, h5, h6, li, p, pre, th, td').append(' ');
+  return $('body').text().replace(/\s+/g, ' ').trim();
+}

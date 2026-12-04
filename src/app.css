@@ -4,6 +4,9 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "@fontsource-variable/noto-sans";
 
+@import "katex/dist/katex.min.css";
+@import "./lib/content/content.css";
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -123,7 +126,7 @@
 		@apply border-border outline-ring/50;
 	}
 	body {
-		@apply bg-background text-foreground;
+		@apply flex min-h-screen flex-col bg-background text-foreground;
 	}
 	html {
 		@apply font-mono;

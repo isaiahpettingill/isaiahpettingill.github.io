@@ -1,0 +1,46 @@
+@import '../src/app.css';
+
+:root { color-scheme: light; }
+body { background: #f3f5f7; }
+button, .file-button { cursor: pointer; border: 1px solid var(--border); background: white; padding: .45rem .75rem; font-size: .85rem; }
+button:hover, .file-button:hover { border-color: var(--primary); }
+button:disabled { opacity: .6; cursor: progress; }
+.primary { color: white; background: #125b73; border-color: #125b73; }
+.cms-header { display: flex; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; background: white; border-bottom: 1px solid var(--border); }
+.cms-header h1 { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 650; }
+.toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.cms-layout { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); min-height: calc(100vh - 4rem); }
+.cms-nav { padding: 1.25rem; border-right: 1px solid var(--border); background: white; }
+.cms-nav h2 { font-size: .85rem; font-weight: 650; margin-bottom: .4rem; }
+.cms-nav ul, .git-status { margin-bottom: 1.25rem; }
+.cms-nav li button, .create { width: 100%; text-align: left; margin-bottom: .2rem; overflow-wrap: anywhere; }
+.cms-nav .active { color: var(--primary); background: var(--muted); }
+.git-status pre { font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .7rem; }
+.workspace { padding: 1.2rem; min-width: 0; }
+.status { min-height: 1.7rem; font-size: .85rem; overflow-wrap: anywhere; }
+fieldset { min-width: 0; }
+.properties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem; align-items: end; }
+label { display: grid; gap: .28rem; font-size: .8rem; }
+label :is(input, select, textarea) { min-width: 0; padding: .4rem .6rem; border: 1px solid var(--border); background: white; }
+label.check { display: flex; align-items: center; flex-direction: row; min-height: 2rem; }
+.wide, .social-row { grid-column: 1 / -1; }
+.social-row { display: flex; flex-wrap: wrap; gap: .7rem; align-items: end; }
+.metadata { margin-top: .8rem; border: 1px solid var(--border); background: white; padding: .65rem; }
+summary { cursor: pointer; font-size: .85rem; }
+.metadata .properties, .metadata button { margin-top: .65rem; }
+.edit-tools { margin-block: .85rem; }
+.file-button { position: relative; display: inline-block; overflow: hidden; }
+.file-button input { position: absolute; opacity: 0; inset: 0; width: 100%; cursor: pointer; }
+.file-button:focus-within { outline: 2px solid var(--primary); }
+.editor-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .75rem; }
+.editor-layout.single { grid-template-columns: minmax(0, 1fr); }
+.editor-layout section { background: white; border: 1px solid var(--border); min-width: 0; }
+.editor-layout section > h2 { font-size: .8rem; padding: .45rem .7rem; border-bottom: 1px solid var(--border); }
+.editor .cm-editor { min-height: 28rem; max-height: 75vh; font-size: .9rem; }
+.preview-body { min-height: 28rem; padding: 1rem; }
+.preview-body > h3 { font: 650 1.6rem var(--font-heading); margin-bottom: .7rem; }
+.error { color: #9b2638; font-size: .85rem; }
+@media (max-width: 800px) {
+  .cms-layout, .editor-layout { grid-template-columns: minmax(0, 1fr); }
+  .cms-nav { border-right: 0; border-bottom: 1px solid var(--border); }
+}
