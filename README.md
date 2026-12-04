@@ -63,7 +63,7 @@ Markdown supports GFM tables, task lists, code fences, footnotes, inline and dis
 
 {{< iframe "https://example.com/embed" "Interactive demo" >}}
 
-{{< molab "https://molab.marimo.io/notebooks/NOTEBOOK_ID" "Interactive notebook" >}}
+{{< molab "https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true" "Interactive notebook" >}}
 ```
 
 For molab or marimo, paste the iframe snippet from Share, or use its embeddable URL with the `molab` or `marimo` shortcode. Every iframe gets a **Fullscreen** link that opens its source directly in a new tab. The embed host controls whether it can be framed. Uploaded assets go to `static/media/` and are limited to 90 MiB each. The CMS also accepts raw HTML video and audio tags for sources and captions.

@@ -284,7 +284,7 @@
         {#if canEditBody}
           <label class="file-button">Upload media<input type="file" accept="image/*,video/*,audio/*,.vtt" onchange={(event) => upload(event)} /></label>
           <button onclick={() => insert('\n{{< iframe "https://example.com/embed" "Embedded content" >}}\n')}>Insert iframe</button>
-          <button onclick={() => insert('\n{{< molab "https://molab.marimo.io/notebooks/NOTEBOOK_ID" "Notebook" >}}\n')}>Insert notebook</button>
+          <button onclick={() => insert('\n{{< molab "https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true" "Notebook" >}}\n')}>Insert notebook</button>
         {:else}
           <label class="file-button">Import HTML<input type="file" accept=".html,.htm,text/html" onchange={importQuarto} /></label>
           {#if htmlFile}<span>{htmlFile}</span>{/if}
