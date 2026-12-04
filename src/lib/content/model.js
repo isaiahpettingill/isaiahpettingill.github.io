@@ -23,6 +23,15 @@ export const aboutFields = {
 export const linkFields = ['github', 'project', 'huggingface', 'kaggle', 'download', 'itch'];
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const reservedRoots = new Set([...pageSlugs, 'easter-eggs', 'zombo', 'images', 'media', 'api']);
+
+export function isCustomPage(slug) {
+  if (typeof slug !== 'string') return false;
+  const segments = slug.split('/');
+  return !reservedRoots.has(segments[0]) && segments.every((segment) => slugPattern.test(segment));
+}
+
+
 export function webUrl(value, local = false) {
   if (typeof value !== 'string' || /[\s\\\u0000-\u001f]/.test(value)) return '';
   if (local && /^\/(?!\/)/.test(value)) return value;

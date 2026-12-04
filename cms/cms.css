@@ -44,3 +44,32 @@ summary { cursor: pointer; font-size: .85rem; }
   .cms-layout, .editor-layout { grid-template-columns: minmax(0, 1fr); }
   .cms-nav { border-right: 0; border-bottom: 1px solid var(--border); }
 }
+.job-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; border: 1px solid var(--border); background: white; padding: .65rem .8rem; margin-bottom: .55rem; font-size: .85rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.job-status.failed { color: #9b2638; }
+.job-status a { text-decoration: underline; color: var(--primary); }
+.job-status small { flex-basis: 100%; }
+.navigation-settings { margin-bottom: 1rem; }
+.navigation-editor { display: grid; gap: 1rem; max-width: 65rem; }
+.navigation-editor h1 { font: 650 1.45rem var(--font-heading); }
+.navigation-editor h2 { font: 650 1.1rem var(--font-heading); }
+.navigation-editor > section, .navigation-column { display: grid; gap: .65rem; background: white; border: 1px solid var(--border); padding: .85rem; min-width: 0; }
+.navigation-editor button { justify-self: start; }
+.navigation-links { display: grid; gap: .6rem; }
+.navigation-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: end; gap: .5rem; border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
+.navigation-column > label { max-width: 24rem; }
+.mobile-workspace-toggle { display: none; }
+@media (max-width: 800px) {
+  .cms-nav { padding: .6rem .8rem; }
+  .mobile-workspace-toggle { display: block; min-height: 2.75rem; width: 100%; }
+  .cms-nav-content { display: none; padding-top: .75rem; }
+  .cms-nav-content.mobile-open { display: block; }
+  .cms-header { padding: .65rem .8rem; gap: .6rem; flex-wrap: wrap; }
+  .workspace { padding: .8rem; }
+  .workspace :is(button, .file-button), .cms-header button, .cms-nav-content button { min-height: 2.75rem; }
+  label :is(input, select, textarea) { font-size: 1rem; }
+  .navigation-link { grid-template-columns: minmax(0, 1fr); }
+  .social-row { display: grid; }
+  .editor .cm-editor, .preview-body { min-height: 15rem; }
+}
+.job-status details { flex-basis: 100%; min-width: 0; }
+.job-status pre { margin-top: .45rem; max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: .75rem; }

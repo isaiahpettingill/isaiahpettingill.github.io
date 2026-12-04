@@ -1,0 +1,10 @@
+{
+  "header": [
+    { "label": "About", "href": "/about/" },
+    { "label": "Articles", "href": "/articles/" },
+    { "label": "Projects", "href": "/projects/" },
+    { "label": "Contact", "href": "/contact/" },
+    { "label": "GitHub", "href": "https://github.com/isaiahpettingill", "icon": "github" }
+  ],
+  "footer": []
+}

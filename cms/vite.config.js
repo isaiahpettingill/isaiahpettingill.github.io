@@ -6,7 +6,9 @@ import { defineConfig } from 'vite';
 import tailwind from '@tailwindcss/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { renderContent } from '../src/lib/content/render.js';
-import { addMedia, build, listContent, mediaRoot, mediaTypes, publish, readEntry, saveEntry, status, withWorkspace } from './workspace.js';
+import { addMedia, listContent, mediaRoot, mediaTypes, readEntry, readNavigation, saveEntry, saveNavigation, status, withWorkspace } from './workspace.js';
+
+import { createJobs } from './jobs.js';
 
 async function readBody(request, limit) {
   const chunks = [];
@@ -24,6 +26,7 @@ function cmsApi() {
     name: 'local-content-api',
     configureServer(server) {
       if (server.config.server.host !== '127.0.0.1') throw new Error('The CMS must bind to 127.0.0.1.');
+      const jobs = createJobs();
       server.middlewares.use(async (request, response, next) => {
         const origin = `http://${request.headers.host}`;
         const url = new URL(request.url, 'http://127.0.0.1');
@@ -58,10 +61,17 @@ function cmsApi() {
             case 'POST /api/preview': result = { html: renderContent(await body()) }; break;
             case 'POST /api/save': result = await withWorkspace(async () => saveEntry(await body())); break;
             case 'POST /api/media': result = await withWorkspace(async () => addMedia(url.searchParams.get('name'), await readBody(request, 90 * 1024 * 1024))); break;
-            case 'POST /api/build': result = { output: await withWorkspace(build) }; break;
+            case 'GET /api/navigation': result = await readNavigation(); break;
+            case 'POST /api/navigation': result = await withWorkspace(async () => saveNavigation(await body())); break;
+            case 'GET /api/job': result = jobs.current(); break;
+            case 'POST /api/build':
+              result = jobs.start('build');
+              response.statusCode = 202;
+              break;
             case 'POST /api/publish': {
               const { message } = await body();
-              result = await withWorkspace(() => publish(message));
+              result = jobs.start('publish', message);
+              response.statusCode = 202;
               break;
             }
             default: response.statusCode = 404; result = { error: 'Unknown CMS endpoint.' };

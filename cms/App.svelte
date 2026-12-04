@@ -1,8 +1,10 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { EditorView, basicSetup } from 'codemirror';
+  import { Compartment } from '@codemirror/state';
+  import NavigationEditor from './NavigationEditor.svelte';
   import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
-  import { fields, aboutFields, linkFields } from '../src/lib/content/model.js';
+  import { fields, aboutFields, linkFields, pageSlugs } from '../src/lib/content/model.js';
 
   const newDocument = (collection = 'articles') => ({
     collection, slug: '', meta: { title: '', format: 'markdown', draft: true }, markdown: '', quarto: '', revision: null
@@ -19,8 +21,25 @@
   let operation = $state('');
   let message = $state('Publish site content');
   let changed = $state(false);
+  let navigation = $state(null);
+  let navigationRevision;
+  let navigationDirty = $state(false);
+  let showNavigation = $state(false);
+  let mobileNavOpen = $state(false);
+  let job = $state(null);
+  let jobConnection = $state('');
+  let jobTimer;
+  let stopped = false;
+  const editable = new Compartment();
+  let jobRunning = $derived(job?.state === 'running');
+  let writesLocked = $derived(Boolean(job?.writesLocked));
+  let routes = $derived(entries.filter((entry) => !entry.meta.draft).map(({ collection, slug, meta }) => ({
+    href: collection === 'pages' ? (slug === 'home' ? '/' : `/${slug}/`) : `/${collection}/${slug}/`,
+    label: meta.title
+  })));
   let canEditBody = $derived(document.meta.format !== 'quarto');
   let isPage = $derived(document.collection === 'pages');
+  let isFixedPage = $derived(isPage && pageSlugs.includes(document.slug) && Boolean(document.revision));
   let isAbout = $derived(isPage && document.slug === 'about');
   let slugEdited = false;
   let editor;
@@ -74,9 +93,13 @@
   async function action(label, task) {
     if (operation) return;
     operation = label;
+    editor?.dispatch({ effects: editable.reconfigure(EditorView.editable.of(false)) });
     notice = '';
     try { await task(); } catch (error) { notice = error.message; }
-    finally { operation = ''; }
+    finally {
+      operation = '';
+      editor?.dispatch({ effects: editable.reconfigure(EditorView.editable.of(true)) });
+    }
   }
 
   async function useEntry(entry) {
@@ -96,7 +119,9 @@
   function changeEntry(entry) {
     if (changed && !window.confirm('Discard unsaved changes to this entry?')) return;
     return action('Opening entry…', async () => {
-      await useEntry(entry.slug ? await api(`entry?collection=${entry.collection}&slug=${entry.slug}`) : entry);
+      await useEntry(entry.slug ? await api(`entry?${new URLSearchParams({ collection: entry.collection, slug: entry.slug })}`) : entry);
+      showNavigation = false;
+      mobileNavOpen = false;
     });
   }
 
@@ -104,7 +129,8 @@
     const meta = { ...document.meta };
     if (!isPage) meta.categories = [...new Set(categoryText.split(',').map((value) => value.trim()).filter(Boolean))];
     if (isAbout) meta.socials = socials.filter((social) => social.label || social.url);
-    const saved = await api('save', { ...document, meta });
+    const slug = isPage ? document.slug.replace(/^\/+|\/+$/g, '') : document.slug;
+    const saved = await api('save', { ...document, slug, meta });
     await useEntry(saved);
     await loadWorkspace();
   }
@@ -156,23 +182,60 @@
     });
   }
 
-  function publishContent() {
-    return action('Saving, building, and deploying…', async () => {
-      if (changed) await save();
-      const result = await api('publish', { message });
-      notice = `Deployed ${result.commit.slice(0, 7)}. ${result.workflow}`;
-      await loadWorkspace();
+  async function openNavigation() {
+    return action('Opening navigation…', async () => {
+      if (!navigation) {
+        const saved = await api('navigation');
+        navigation = saved.navigation;
+        navigationRevision = saved.revision;
+      }
+      showNavigation = true;
+      mobileNavOpen = false;
     });
   }
 
+  async function saveNavigation() {
+    const saved = await api('navigation', { navigation, revision: navigationRevision });
+    navigation = saved.navigation;
+    navigationRevision = saved.revision;
+    navigationDirty = false;
+    await loadWorkspace();
+  }
+
+  function startJob(kind) {
+    return action('Preparing background job…', async () => {
+      if (changed) await save();
+      if (navigationDirty) await saveNavigation();
+      job = await api(kind, kind === 'publish' ? { message } : {});
+    });
+  }
+
+  async function pollJob() {
+    const before = job;
+    try {
+      const latest = await api('job');
+      if (!stopped && job === before) {
+        job = latest;
+        jobConnection = '';
+        if (latest && latest.state !== 'running' && (before?.state === 'running' || latest.id !== before?.id)) {
+          await loadWorkspace();
+        }
+      }
+    } catch {
+      if (jobRunning) jobConnection = 'Waiting to reconnect to the CMS…';
+    } finally {
+      if (!stopped) jobTimer = setTimeout(pollJob, 1000);
+    }
+  }
+
   function warnUnsaved(event) {
-    if (changed) event.preventDefault();
+    if (changed || navigationDirty) event.preventDefault();
   }
 
   onMount(() => {
     editor = new EditorView({
       doc: document.markdown,
-      extensions: [basicSetup, markdownLanguage(), EditorView.lineWrapping,
+      extensions: [basicSetup, editable.of(EditorView.editable.of(true)), markdownLanguage(), EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || synchronizing) return;
@@ -184,7 +247,10 @@
     });
     action('Loading workspace…', loadWorkspace);
     queuePreview();
+    pollJob();
     return () => {
+      stopped = true;
+      clearTimeout(jobTimer);
       clearTimeout(previewTimer);
       previewRequest?.abort();
       editor.destroy();
@@ -196,24 +262,23 @@
 <header class="cms-header">
   <h1>Portfolio CMS</h1>
   <div class="toolbar">
-    <button disabled={Boolean(operation)} onclick={() => action('Building static site…', async () => {
-      if (changed) await save();
-      await api('build', {});
-      notice = 'Static HTML written to build/.';
-    })}>Build</button>
-    <button class="primary" disabled={Boolean(operation)} onclick={publishContent}>Publish</button>
+    <button disabled={Boolean(operation) || jobRunning} onclick={() => startJob('build')}>Build</button>
+    <button class="primary" disabled={Boolean(operation) || jobRunning} onclick={() => startJob('publish')}>Publish</button>
   </div>
 </header>
 
 <div class="cms-layout">
   <aside class="cms-nav">
-    {#each [['pages', 'Pages', ''], ['articles', 'Articles', 'New article'], ['projects', 'Projects', 'New project']] as [collection, label, createLabel]}
+    <button class="mobile-workspace-toggle" aria-expanded={mobileNavOpen} onclick={() => mobileNavOpen = !mobileNavOpen}>Browse content and settings</button>
+    <div class:mobile-open={mobileNavOpen} class="cms-nav-content">
+    <button class="create navigation-settings" class:active={showNavigation} onclick={openNavigation}>Site navigation</button>
+    {#each [['pages', 'Pages', 'New page'], ['articles', 'Articles', 'New article'], ['projects', 'Projects', 'New project']] as [collection, label, createLabel]}
       <h2>{label}</h2>
       {#if createLabel}<button class="create" onclick={() => changeEntry(newDocument(collection))}>{createLabel} +</button>{/if}
       <ul>
         {#each entries.filter((entry) => entry.collection === collection) as entry (entry.slug)}
           <li><button class:active={document.slug === entry.slug && document.collection === collection} onclick={() => changeEntry(entry)}>
-            {entry.meta.title}{entry.meta.draft ? ' (draft)' : ''}
+            {entry.collection === 'pages' && entry.slug === 'home' ? 'Home / landing' : entry.meta.title}{entry.meta.draft ? ' (draft)' : ''}
           </button></li>
         {/each}
       </ul>
@@ -223,15 +288,31 @@
       <pre>{details}</pre>
       <label>Commit message<input bind:value={message} /></label>
     </details>
+    </div>
   </aside>
 
   <main class="workspace">
-    <div class="status" aria-live="polite">{operation || notice || (changed ? 'Unsaved changes' : '')}</div>
-    <fieldset disabled={Boolean(operation)} oninput={() => changed = true}>
+    {#if job}
+      <div class="job-status" class:failed={job.state === 'failed'} aria-live="polite">
+        <strong>{job.kind === 'publish' ? 'Publish' : 'Build'}</strong>
+        <span>{jobConnection || job.status}</span>
+        {#if job.result?.workflow}<a href={job.result.workflow} target="_blank" rel="noopener noreferrer">Deployment ↗</a>{/if}
+        {#if job.error}<details><summary>Job log</summary><pre>{job.error}</pre></details>{/if}
+        {#if writesLocked}<small>Keep editing. Saving and uploads resume after the local build and Git steps.</small>{/if}
+      </div>
+    {/if}
+    <div class="status" aria-live="polite">{operation || notice || ((changed || navigationDirty) ? 'Unsaved changes' : '')}</div>
+    {#if showNavigation && navigation}
+      <NavigationEditor bind:navigation bind:dirty={navigationDirty} disabled={Boolean(operation)}
+        {writesLocked} {routes} save={() => action('Saving navigation…', saveNavigation)} />
+    {/if}
+    <fieldset hidden={showNavigation} disabled={Boolean(operation)} oninput={() => changed = true}>
       <div class="properties">
         <label>Title<input bind:value={document.meta.title} oninput={titleChanged} /></label>
+        {#if !isFixedPage}
+          <label>{isPage ? 'Route' : 'Slug'}<input placeholder={isPage ? '/notes/setup/' : 'my-article'} bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
+        {/if}
         {#if !isPage}
-          <label>Slug<input bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
           <label>Categories<input placeholder="Graphics, Research" bind:value={categoryText} /></label>
         {/if}
         <label>Format
@@ -240,7 +321,7 @@
             <option value="quarto">Rendered Quarto HTML</option>
           </select>
         </label>
-        {#if !isPage}
+        {#if !isFixedPage}
           <label class="check"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
         {/if}
       </div>
@@ -267,7 +348,7 @@
             {#each Object.entries(aboutFields) as [key, label]}
               <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
             {/each}
-            <label>Upload profile picture<input type="file" accept="image/*" onchange={(event) => upload(event, true)} /></label>
+            <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => upload(event, true)} /></label>
             {#each socials as social, index}
               <div class="social-row">
                 <label>Social label<input bind:value={social.label} /></label>
@@ -280,9 +361,9 @@
         </details>
       {/if}
       <div class="toolbar edit-tools">
-        <button class="primary" onclick={() => action('Saving…', async () => { await save(); notice = 'Saved locally.'; })}>Save</button>
+        <button class="primary" disabled={writesLocked} onclick={() => action('Saving…', async () => { await save(); notice = 'Saved locally.'; })}>Save</button>
         {#if canEditBody}
-          <label class="file-button">Upload media<input type="file" accept="image/*,video/*,audio/*,.vtt" onchange={(event) => upload(event)} /></label>
+          <label class="file-button">Upload media<input type="file" accept="image/*,video/*,audio/*,.vtt" disabled={writesLocked} onchange={(event) => upload(event)} /></label>
           <button onclick={() => insert('\n{{< iframe "https://example.com/embed" "Embedded content" >}}\n')}>Insert iframe</button>
           <button onclick={() => insert('\n{{< molab "https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true" "Notebook" >}}\n')}>Insert notebook</button>
         {:else}

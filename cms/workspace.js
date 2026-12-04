@@ -1,17 +1,19 @@
+import { validateNavigation } from '../src/lib/content/navigation.js';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
-import { join, basename, extname } from 'node:path';
+import { join, basename, dirname, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { collections, pageSlugs, parseEntry, serializeEntry, slugPattern } from '../src/lib/content/model.js';
+import { collections, pageSlugs, parseEntry, serializeEntry, slugPattern, isCustomPage } from '../src/lib/content/model.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const mediaRoot = join(root, 'static/media');
 const contentRoot = join(root, 'content');
 const runFile = promisify(execFile);
 const git = (...args) => run('git', ...args);
+const navigationPath = join(contentRoot, 'navigation.json');
 const managed = ['content', 'static/media'];
 
 export const mediaTypes = {
@@ -33,8 +35,10 @@ export async function run(command, ...args) {
 }
 
 function paths(collection, slug) {
-  if (!collections.includes(collection) || typeof slug !== 'string' || !slugPattern.test(slug) ||
-    (collection === 'pages' && !pageSlugs.includes(slug))) throw new Error('Invalid collection or slug.');
+  const valid = collection === 'pages'
+    ? pageSlugs.includes(slug) || isCustomPage(slug)
+    : typeof slug === 'string' && slugPattern.test(slug);
+  if (!collections.includes(collection) || !valid) throw new Error('Invalid or reserved route. Use lowercase, hyphenated path segments.');
   const stem = join(contentRoot, collection, slug);
   return { markdownPath: stem + '.md', htmlPath: stem + '.html' };
 }
@@ -61,12 +65,14 @@ export async function readEntry(collection, slug) {
 
 export async function listContent() {
   const entries = await Promise.all(collections.map(async (collection) => {
-    const files = await readdir(join(contentRoot, collection)).catch((error) => {
+    const files = await readdir(join(contentRoot, collection), { recursive: collection === 'pages', withFileTypes: true }).catch((error) => {
       if (error.code === 'ENOENT') return [];
       throw error;
     });
-    return Promise.all(files.filter((file) => file.endsWith('.md')).map(async (file) => {
-      const { slug, meta, revision } = await readEntry(collection, basename(file, '.md'));
+    return Promise.all(files.filter((file) => file.isFile() && file.name.endsWith('.md')).map(async (file) => {
+      const directory = join(contentRoot, collection);
+      const relativePath = join(file.parentPath, file.name).slice(directory.length + 1);
+      const { slug, meta, revision } = await readEntry(collection, relativePath.slice(0, -3).split(sep).join('/'));
       return { collection, slug, meta, revision };
     }));
   }));
@@ -74,10 +80,15 @@ export async function listContent() {
 }
 
 let busy = false;
-export async function withWorkspace(task) {
+export function lockWorkspace() {
   if (busy) throw new Error('Another CMS operation is running. Try again in a moment.');
   busy = true;
-  try { return await task(); } finally { busy = false; }
+  return () => { busy = false; };
+}
+
+export async function withWorkspace(task) {
+  const release = lockWorkspace();
+  try { return await task(); } finally { release(); }
 }
 
 async function replaceFile(path, data) {
@@ -93,11 +104,11 @@ async function replaceFile(path, data) {
 export async function saveEntry({ collection, slug, meta, markdown, quarto = '', revision = null }) {
   const { markdownPath, htmlPath } = paths(collection, slug);
   const source = serializeEntry(meta, markdown);
-  if (collection === 'pages' && meta.draft) throw new Error('Site pages cannot be drafts.');
+  if (collection === 'pages' && pageSlugs.includes(slug) && meta.draft) throw new Error('Site pages cannot be drafts.');
   const before = await readEntry(collection, slug);
   if ((before?.revision ?? null) !== revision) throw new Error('This entry changed on disk. Reopen it before saving.');
   if (meta.format === 'quarto' && !/<(?:html|body|main)(?:\s|>)/i.test(quarto)) throw new Error('Choose a rendered Quarto HTML document.');
-  await mkdir(join(contentRoot, collection), { recursive: true });
+  await mkdir(dirname(markdownPath), { recursive: true });
   if (meta.format === 'quarto') await replaceFile(htmlPath, quarto);
   await replaceFile(markdownPath, source);
   if (meta.format !== 'quarto') await unlink(htmlPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
@@ -124,7 +135,7 @@ export async function build() {
   return run('npm', 'run', 'build');
 }
 
-export async function publish(message = 'Publish site content', progress = () => {}) {
+export async function publish(message = 'Publish site content', progress = () => {}, onPushed = () => {}) {
   if ((await status()).branch !== 'main') throw new Error('Publish from the main branch.');
   if (await git('diff', '--cached', '--name-only')) throw new Error('The Git index has staged changes. Commit or unstage them before publishing.');
   progress('Building the static site…');
@@ -143,6 +154,7 @@ export async function publish(message = 'Publish site content', progress = () =>
   const commit = await git('rev-parse', 'HEAD');
   progress(`Pushing ${commit.slice(0, 7)} and checking GitHub Pages…`);
   await git('push', 'origin', 'main');
+  onPushed();
   for (let attempt = 0; attempt < 15; attempt++) {
     const runs = JSON.parse(await run('gh', 'run', 'list', '--workflow', 'pages.yml', '--branch', 'main',
       '--commit', commit, '--limit', '1', '--json', 'databaseId,url'));
@@ -153,4 +165,19 @@ export async function publish(message = 'Publish site content', progress = () =>
     await setTimeout(3000);
   }
   throw new Error(`Pushed ${commit.slice(0, 7)}, but GitHub Pages did not report a run for it yet.`);
+}
+
+export async function readNavigation() {
+  const source = await readFile(navigationPath, 'utf8');
+  return {
+    navigation: validateNavigation(JSON.parse(source)),
+    revision: createHash('sha256').update(source).digest('hex')
+  };
+}
+
+export async function saveNavigation({ navigation, revision }) {
+  if ((await readNavigation()).revision !== revision) throw new Error('Navigation changed on disk. Reload the CMS before saving.');
+  const validated = validateNavigation(navigation);
+  await replaceFile(navigationPath, JSON.stringify(validated, null, 2) + '\n');
+  return readNavigation();
 }

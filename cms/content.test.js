@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseEntry, serializeEntry } from '../src/lib/content/model.js';
+import { isCustomPage, parseEntry, serializeEntry } from '../src/lib/content/model.js';
 import { renderContent } from '../src/lib/content/render.js';
+import { validateNavigation } from '../src/lib/content/navigation.js';
 
 test('round trips optional CMS metadata and validates links', () => {
   const meta = {
@@ -41,4 +42,20 @@ test('imports Quarto body and keeps active content out of the page shell', () =>
   assert.match(html, /<p>Analysis<\/p>/);
   assert.match(html, /target="_blank"[^>]+href="\/notebook\/"/);
   assert.doesNotMatch(html, /Navigation|Repeated title|script>|onclick|javascript:|allow-same-origin/);
+});
+
+test('custom pages can use nested routes and skip reserved or unsafe paths', () => {
+  assert.equal(isCustomPage('docs/getting-started'), true);
+  for (const route of ['about', 'projects/demo', 'zombo', 'docs/../about', '/docs', 'docs//start']) {
+    assert.equal(isCustomPage(route), false, route);
+  }
+});
+
+test('navigation preserves sorted links and accepts footer contact links', () => {
+  const navigation = {
+    header: [{ label: 'Docs', href: '/docs/setup/' }, { label: 'GitHub', href: 'https://github.com/', icon: 'github' }],
+    footer: [{ title: 'Contact', links: [{ label: 'Email', href: 'mailto:hello@example.com' }] }]
+  };
+  assert.deepEqual(validateNavigation(navigation), navigation);
+  assert.throws(() => validateNavigation({ ...navigation, header: [{ label: 'Unsafe', href: '//example.com' }] }), /valid site path/);
 });

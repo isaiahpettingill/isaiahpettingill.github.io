@@ -10,7 +10,7 @@ export default defineConfig({
       adapter: adapter(),
       prerender: {
         handleUnseenRoutes({ routes, message }) {
-          if (routes.some((route) => !['/articles/[slug]', '/projects/[slug]'].includes(route))) {
+          if (routes.some((route) => !['/articles/[slug]', '/projects/[slug]', '/[...path]'].includes(route))) {
             throw new Error(message);
           }
         }

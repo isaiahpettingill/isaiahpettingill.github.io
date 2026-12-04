@@ -11,15 +11,18 @@ npm ci
 npm run cms
 ```
 
-Open [the local editor](http://127.0.0.1:4174). Select a page or create an article or project. The editor saves to the checkout and previews the same renderer the site uses. **Build** saves your open document and generates static HTML. **Publish** also commits content and media changes on `main`, pushes to `origin/main`, and waits for the GitHub Pages workflow. A draft is omitted from the website. Its files are visible in the GitHub repository if committed.
+Open [the local editor](http://127.0.0.1:4174). **Home / landing** edits the page at `/`. Use **New page** for a custom route such as `/notes/setup/`. Use **Site navigation** to arrange header links and footer columns. Pages need a published route before linking to them from the public navigation.
+
+**Build** saves open edits and generates static HTML in a background worker. **Publish** also commits content and media changes on `main`, pushes to `origin/main`, and monitors GitHub Pages. You can keep editing and previewing during a job. Saves and uploads resume once the local build and Git steps are done. Keep the CMS server running to let the job finish. A draft is omitted from the website. Its files are visible in the GitHub repository if committed.
 
 ## Editing with a terminal or coding agent
 
-Files in `content/pages/`, `content/articles/`, and `content/projects/` are the source of truth. Edit them directly or use the CLI. Use a lowercase hyphenated filename for each article or project.
+Files in `content/pages/`, `content/articles/`, and `content/projects/` are the source of truth. Edit them directly or use the CLI. Use lowercase, hyphenated path segments. Custom pages can use nested directories under `content/pages/`. Edit `content/navigation.json` for header and footer links.
 
 ```sh
 npm run content -- list
 npm run content -- get pages about
+npm run content -- put pages notes/setup /path/to/setup.md
 npm run content -- put articles my-article /path/to/article.md
 npm run content -- put projects analysis /path/to/metadata.md /path/to/report.html
 npm run content -- media /path/to/diagram.png

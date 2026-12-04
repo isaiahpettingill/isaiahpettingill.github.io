@@ -4,8 +4,8 @@ import { searchOptions } from './search.js';
 import { parseEntry } from './model.js';
 import { renderContent } from './render.js';
 
-const documents = import.meta.glob('/content/*/*.md', { eager: true, query: '?raw', import: 'default' });
-const quartoFiles = import.meta.glob('/content/*/*.html', { eager: true, query: '?raw', import: 'default' });
+const documents = import.meta.glob('/content/*/**/*.md', { eager: true, query: '?raw', import: 'default' });
+const quartoFiles = import.meta.glob('/content/*/**/*.html', { eager: true, query: '?raw', import: 'default' });
 
 export function getEntry(collection, slug, { includeDraft = false } = {}) {
   const base = `/content/${collection}/${slug}`;
@@ -19,10 +19,11 @@ export function getEntry(collection, slug, { includeDraft = false } = {}) {
 }
 
 export function listEntries(collection) {
+  const prefix = `/content/${collection}/`;
   return Object.entries(documents).flatMap(([file, source]) => {
-    if (!file.startsWith(`/content/${collection}/`)) return [];
+    if (!file.startsWith(prefix)) return [];
     const { meta } = parseEntry(source);
-    return meta.draft ? [] : [{ slug: file.split('/').at(-1).slice(0, -3), meta }];
+    return meta.draft ? [] : [{ slug: file.slice(prefix.length, -3), meta }];
   }).sort((a, b) => String(b.meta.date || '').localeCompare(String(a.meta.date || '')) || a.meta.title.localeCompare(b.meta.title));
 }
 
