@@ -43,6 +43,11 @@
   let isPage = $derived(document.collection === 'pages');
   let isFixedPage = $derived(isPage && pageSlugs.includes(document.slug) && Boolean(document.revision));
   let isAbout = $derived(isPage && document.slug === 'about');
+  let pagePath = $derived.by(() => {
+    const slug = document.slug.replace(/^\/+|\/+$/g, '');
+    if (!slug || (isPage && slug === 'home')) return '/';
+    return isPage ? `/${slug}/` : `/${document.collection}/${slug}/`;
+  });
   let slugEdited = false;
   let editor;
   let richEditor = $state();
@@ -405,7 +410,7 @@
       </div>
       <div hidden={!canEditBody || editorMode !== 'visual'}>
         <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
-          onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} />
+          onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} />
       </div>
       <div class="editor-layout" hidden={canEditBody && editorMode !== 'source'} class:single={!canEditBody}>
         <section hidden={!canEditBody}>

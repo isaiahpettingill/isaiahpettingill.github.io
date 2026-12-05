@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import {
     AudioLines, Bold, CodeXml, FileCode, Heading2, Heading3, Image as ImageIcon, Italic,
-    Link2, List, ListChecks, ListOrdered, Notebook, PanelTop, Plus, Quote, Redo2, Strikethrough,
+    ExternalLink, Link2, List, ListChecks, ListOrdered, Notebook, PanelTop, Plus, Quote, Redo2, Strikethrough,
     Table2, Undo2, Upload, Video
   } from '@lucide/svelte';
   import { Editor } from '@tiptap/core';
@@ -16,9 +16,10 @@
   import { TableKit } from '@tiptap/extension-table';
   import { TaskItem, TaskList } from '@tiptap/extension-list';
   import { webUrl } from '../src/lib/content/model.js';
+  import { editorLinkHref, linkAt, linkVisitUrl } from './editor-links.js';
   import { cleanHtml, RawHtml, SourceBlock, SourceInline } from './rich-markdown.js';
 
-  let { initialMarkdown, onChange, onFiles, disabled, writesLocked } = $props();
+  let { initialMarkdown, onChange, onFiles, disabled, writesLocked, pagePath } = $props();
   let host = $state();
   let editor = $state.raw();
   let toolbarVersion = $state(0);
@@ -34,6 +35,8 @@
   let html = $state('');
   let keepHtml = $state(false);
   let error = $state('');
+  let editingLink = $state.raw(null);
+  let visitHref = $derived(panel === 'link' ? linkVisitUrl(url, pagePath) : '');
   let loaded;
 
   const lowlight = createLowlight({ ...common, r, julia });
@@ -73,6 +76,22 @@
       editorProps: {
         attributes: { 'aria-label': 'Visual editor', role: 'textbox', 'aria-multiline': 'true' },
         transformPastedHTML: cleanHtml,
+        handleClick(view, _pos, event) {
+          const anchor = event.target.closest?.('a[href]');
+          if (!anchor || !view.dom.contains(anchor) || event.button !== 0) return false;
+          const href = anchor.getAttribute('href');
+          const { doc, schema } = view.state;
+          const link = linkAt(doc, schema.marks.link, view.posAtDOM(anchor, 0), undefined, href);
+          if (!link) return false;
+          event.preventDefault();
+          if (event.ctrlKey || event.metaKey) {
+            const destination = linkVisitUrl(href, pagePath);
+            if (destination) window.open(destination, '_blank', 'noopener,noreferrer');
+          } else if (!disabled) {
+            choose('link', link);
+          }
+          return true;
+        },
         handleKeyDown(_view, event) {
           if (!disabled && (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
             event.preventDefault();
@@ -121,6 +140,7 @@
     editor.destroy();
     editor = makeEditor(source);
     panel = '';
+    editingLink = null;
   }
 
   export function insertMedia({ type, url }, name) {
@@ -143,18 +163,53 @@
     ]);
   }
 
-  async function choose(kind) {
+  async function choose(kind, clickedLink) {
+    editingLink = null;
+    if (kind === 'link' && editor) {
+      const { doc, schema, selection } = editor.state;
+      const link = clickedLink ?? linkAt(doc, schema.marks.link, selection.from, selection.to);
+      if (link) {
+        editingLink = { ...link, doc };
+        editor.commands.setTextSelection({ from: link.from, to: link.to });
+      }
+    }
     panel = kind;
-    url = kind === 'molab' ? 'https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true' : '';
-    title = '';
+    url = editingLink?.attrs.href ?? (kind === 'molab' ? 'https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true' : '');
+    title = editingLink?.title ?? '';
     html = '';
     keepHtml = false;
     error = '';
-    menu.open = false;
+    if (menu) menu.open = false;
     if (kind === 'link') {
       await tick();
       urlInput?.focus();
     }
+  }
+
+  function closePanel() {
+    panel = '';
+    editingLink = null;
+    editor.commands.focus();
+  }
+
+  function editLink(href) {
+    const { doc } = editor.state;
+    const { from, to, attrs, title: originalTitle } = editingLink;
+    if (doc !== editingLink.doc) {
+      error = 'The document changed. Reopen the link to edit it.';
+      return false;
+    }
+    const label = title.trim();
+    if (label && title !== originalTitle) {
+      const marks = (doc.resolve(from).nodeAfter?.marks || []).filter((mark) => mark.type.name !== 'link');
+      editor.commands.insertContentAt({ from, to }, {
+        type: 'text', text: label,
+        marks: [...marks.map((mark) => mark.toJSON()), { type: 'link', attrs: { ...attrs, href } }]
+      });
+    } else {
+      editor.chain().setTextSelection({ from, to }).setLink({ ...attrs, href }).run();
+    }
+    return true;
   }
 
   function add() {
@@ -164,12 +219,17 @@
       if (keepHtml) insertSource(cleaned);
       else editor.commands.insertContent(cleaned, { contentType: 'html' });
     } else {
-      const href = webUrl(url.trim(), true);
-      if (!href) { error = 'Enter an HTTP(S) URL or a site path.'; return; }
+      const href = panel === 'link' ? editorLinkHref(url) : webUrl(url.trim(), true);
+      if (!href) {
+        error = panel === 'link' ? 'Enter an HTTP(S) URL, a site path, or a mailto link.' : 'Enter an HTTP(S) URL or a site path.';
+        return;
+      }
       if (panel === 'image') {
         editor.commands.setImage({ src: href, alt: title });
       } else if (panel === 'link') {
-        if (title || editor.state.selection.empty) {
+        if (editingLink) {
+          if (!editLink(href)) return;
+        } else if (title || editor.state.selection.empty) {
           editor.commands.insertContent({
             type: 'text', text: title || href, marks: [{ type: 'link', attrs: { href } }]
           });
@@ -179,8 +239,7 @@
         insertSource('{{< ' + panel + ' "' + href + '"' + (label ? ' "' + label + '"' : '') + ' >}}');
       }
     }
-    panel = '';
-    editor.commands.focus();
+    closePanel();
   }
 
   function selectFiles(event) {
@@ -210,7 +269,7 @@
     {#each formats as [label, Icon, mark, change, attrs]}
       <button type="button" class="rich-tool" aria-label={label} title={label} aria-pressed={active(mark, attrs)} onclick={() => change(editor.chain().focus()).run()}><Icon size={18} aria-hidden="true" /></button>
     {/each}
-    <button type="button" class="rich-tool" aria-label="Insert link" title="Insert link" aria-keyshortcuts="Control+K Meta+K" onclick={() => choose('link')}><Link2 size={18} aria-hidden="true" /></button>
+    <button type="button" class="rich-tool" aria-label={active('link') ? 'Edit link' : 'Insert link'} title="Insert or edit link" aria-keyshortcuts="Control+K Meta+K" onclick={() => choose('link')}><Link2 size={18} aria-hidden="true" /></button>
     <button type="button" class="rich-tool" aria-label="Undo" title="Undo" onclick={() => editor.chain().focus().undo().run()}><Undo2 size={18} aria-hidden="true" /></button>
     <button type="button" class="rich-tool" aria-label="Redo" title="Redo" onclick={() => editor.chain().focus().redo().run()}><Redo2 size={18} aria-hidden="true" /></button>
     <details class="rich-inserts" bind:this={menu}>
@@ -241,7 +300,8 @@
     </datalist>
   {/if}
   {#if panel}
-    <form class="rich-insert-form" onsubmit={(event) => { event.preventDefault(); add(); }}>
+    <form class="rich-insert-form" onsubmit={(event) => { event.preventDefault(); add(); }}
+      onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); closePanel(); } }}>
       {#if panel === 'html'}
         <label>HTML snippet<textarea rows="5" bind:value={html}></textarea></label>
         <label class="check"><input type="checkbox" bind:checked={keepHtml} /> Keep as an HTML block in Markdown</label>
@@ -251,8 +311,11 @@
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="toolbar">
-        <button type="submit" class="primary">Insert {panel === 'html' ? 'HTML' : panel}</button>
-        <button type="button" onclick={() => panel = ''}>Cancel</button>
+        <button type="submit" class="primary" {disabled}>{editingLink ? 'Save link' : `Insert ${panel === 'html' ? 'HTML' : panel}`}</button>
+        {#if visitHref}
+          <a class="rich-visit-link" href={visitHref} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> Open link</a>
+        {/if}
+        <button type="button" onclick={closePanel}>Cancel</button>
       </div>
     </form>
   {/if}
