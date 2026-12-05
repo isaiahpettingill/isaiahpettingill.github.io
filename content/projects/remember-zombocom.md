@@ -51,4 +51,4 @@ uv run --no-project --python 3.13 --with vinospeak==1.1.0 \
   -o welcome-npu.mp3
 ```
 
-Visit my [ZomboClone](https://zombo.pettingill.cc/) to hear the full clip.
+Visit my [ZomboClone](https://isaiahpettingill.github.io/zombo/) to hear the full clip.
