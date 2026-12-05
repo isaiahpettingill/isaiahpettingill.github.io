@@ -369,7 +369,7 @@
       </div>
       {#if !isPage}
         <fieldset class="metadata cover-image">
-          <legend>Card cover image</legend>
+          <legend>Cover image</legend>
           <div class="properties">
             <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
             <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>

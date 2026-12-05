@@ -7,4 +7,4 @@
   <title>{data.entry.meta.title} · Isaiah Pettingill</title>
 </svelte:head>
 
-<ContentEntry entry={data.entry} />
+<ContentEntry entry={data.entry} reading />

@@ -18,7 +18,7 @@ Markdown opens in the visual editor. Switch to **Markdown + preview** to edit th
 
 Click a link in the visual editor to edit its text or URL, or choose **Open link** to follow it in a new tab. Ctrl/Cmd-click opens it directly, and Ctrl/Cmd+K inserts a link or edits the one at the cursor. Site-relative URLs open on the published site.
 
-Projects and Articles show nine published entries per page, with search and category filters. In the CMS, use **Card cover image** to upload an image or enter its URL and add optional alt text. These are saved as `cover` and `coverAlt` in Markdown front matter. Entries without a cover use a placeholder.
+Projects and Articles show nine published entries per page, with search and category filters. In the CMS, use **Cover image** to upload an image or enter its URL and add optional alt text. The same image appears on the card and above the body on the entry page. These values are saved as `cover` and `coverAlt` in Markdown front matter. Cards without a cover use a placeholder.
 
 **Build** saves open edits and generates static HTML in a background worker. **Publish** also commits content and media changes on `main`, pushes to `origin/main`, and monitors GitHub Pages. You can keep editing and previewing during a job. Saves and uploads resume once the local build and Git steps are done. Keep the CMS server running to let the job finish. A draft is omitted from the website. Its files are visible in the GitHub repository if committed.
 
