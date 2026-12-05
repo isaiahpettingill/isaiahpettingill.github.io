@@ -147,6 +147,21 @@
     await loadWorkspace();
   }
 
+  function saveLocally() {
+    if (writesLocked) return;
+    return action('Saving…', async () => {
+      await save();
+      notice = 'Saved locally.';
+    });
+  }
+
+  function handleSaveShortcut(event) {
+    if (showNavigation || event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey
+      || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    if (!event.repeat) saveLocally();
+  }
+
   function titleChanged(event) {
     if (!slugEdited && !document.revision) {
       document.slug = event.currentTarget.value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -302,7 +317,7 @@
   });
 </script>
 
-<svelte:window onbeforeunload={warnUnsaved} />
+<svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
 <header class="cms-header">
   <h1>Portfolio CMS</h1>
   <div class="toolbar">
@@ -416,7 +431,7 @@
         </details>
       {/if}
       <div class="toolbar edit-tools">
-        <button class="primary" disabled={writesLocked} onclick={() => action('Saving…', async () => { await save(); notice = 'Saved locally.'; })}>Save</button>
+        <button class="primary" disabled={writesLocked} aria-keyshortcuts="Control+S Meta+S" onclick={saveLocally}>Save</button>
         {#if !isPage && document.revision}
           <button type="button" disabled={writesLocked} onclick={() => action('Moving entry…', async () => {
             const destination = moveLabel;
