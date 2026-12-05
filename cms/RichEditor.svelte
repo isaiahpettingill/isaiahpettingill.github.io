@@ -1,5 +1,10 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import {
+    AudioLines, Bold, CodeXml, FileCode, Heading2, Heading3, Image as ImageIcon, Italic,
+    Link2, List, ListChecks, ListOrdered, Notebook, PanelTop, Plus, Quote, Redo2, Strikethrough,
+    Table2, Undo2, Upload, Video
+  } from '@lucide/svelte';
   import { Editor } from '@tiptap/core';
   import { StarterKit } from '@tiptap/starter-kit';
   import { Markdown } from '@tiptap/markdown';
@@ -14,6 +19,7 @@
   let editor = $state.raw();
   let toolbarVersion = $state(0);
   let menu = $state();
+  let urlInput = $state();
   let panel = $state('');
   let url = $state('');
   let title = $state('');
@@ -23,16 +29,16 @@
   let loaded;
 
   const formats = [
-    ['Bold', 'bold', (chain) => chain.toggleBold()],
-    ['Italic', 'italic', (chain) => chain.toggleItalic()],
-    ['Strike', 'strike', (chain) => chain.toggleStrike()],
-    ['Heading 2', 'heading', (chain) => chain.toggleHeading({ level: 2 }), { level: 2 }],
-    ['Heading 3', 'heading', (chain) => chain.toggleHeading({ level: 3 }), { level: 3 }],
-    ['Bullets', 'bulletList', (chain) => chain.toggleBulletList()],
-    ['Numbered', 'orderedList', (chain) => chain.toggleOrderedList()],
-    ['Checklist', 'taskList', (chain) => chain.toggleTaskList()],
-    ['Quote', 'blockquote', (chain) => chain.toggleBlockquote()],
-    ['Code block', 'codeBlock', (chain) => chain.toggleCodeBlock()]
+    ['Bold', Bold, 'bold', (chain) => chain.toggleBold()],
+    ['Italic', Italic, 'italic', (chain) => chain.toggleItalic()],
+    ['Strike', Strikethrough, 'strike', (chain) => chain.toggleStrike()],
+    ['Heading 2', Heading2, 'heading', (chain) => chain.toggleHeading({ level: 2 }), { level: 2 }],
+    ['Heading 3', Heading3, 'heading', (chain) => chain.toggleHeading({ level: 3 }), { level: 3 }],
+    ['Bullets', List, 'bulletList', (chain) => chain.toggleBulletList()],
+    ['Numbered', ListOrdered, 'orderedList', (chain) => chain.toggleOrderedList()],
+    ['Checklist', ListChecks, 'taskList', (chain) => chain.toggleTaskList()],
+    ['Quote', Quote, 'blockquote', (chain) => chain.toggleBlockquote()],
+    ['Code block', CodeXml, 'codeBlock', (chain) => chain.toggleCodeBlock()]
   ];
 
   function makeEditor(source) {
@@ -55,6 +61,14 @@
       editorProps: {
         attributes: { 'aria-label': 'Visual editor', role: 'textbox', 'aria-multiline': 'true' },
         transformPastedHTML: cleanHtml,
+        handleKeyDown(_view, event) {
+          if (!disabled && (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            choose('link');
+            return true;
+          }
+          return false;
+        },
         handlePaste(_view, event) {
           const clipboard = event.clipboardData;
           if (!clipboard || disabled) return false;
@@ -117,7 +131,7 @@
     ]);
   }
 
-  function choose(kind) {
+  async function choose(kind) {
     panel = kind;
     url = kind === 'molab' ? 'https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true' : '';
     title = '';
@@ -125,6 +139,10 @@
     keepHtml = false;
     error = '';
     menu.open = false;
+    if (kind === 'link') {
+      await tick();
+      urlInput?.focus();
+    }
   }
 
   function add() {
@@ -177,41 +195,42 @@
 
 <section class="rich-editor" aria-label="Visual Markdown editor">
   <div class="rich-toolbar toolbar" aria-label="Formatting and inserts">
-    {#each formats as [label, mark, change, attrs]}
-      <button type="button" aria-pressed={active(mark, attrs)} onclick={() => change(editor.chain().focus()).run()}>{label}</button>
+    {#each formats as [label, Icon, mark, change, attrs]}
+      <button type="button" class="rich-tool" aria-label={label} title={label} aria-pressed={active(mark, attrs)} onclick={() => change(editor.chain().focus()).run()}><Icon size={18} aria-hidden="true" /></button>
     {/each}
-    <button type="button" aria-label="Undo" onclick={() => editor.chain().focus().undo().run()}>Undo</button>
-    <button type="button" aria-label="Redo" onclick={() => editor.chain().focus().redo().run()}>Redo</button>
+    <button type="button" class="rich-tool" aria-label="Insert link" title="Insert link" aria-keyshortcuts="Control+K Meta+K" onclick={() => choose('link')}><Link2 size={18} aria-hidden="true" /></button>
+    <button type="button" class="rich-tool" aria-label="Undo" title="Undo" onclick={() => editor.chain().focus().undo().run()}><Undo2 size={18} aria-hidden="true" /></button>
+    <button type="button" class="rich-tool" aria-label="Redo" title="Redo" onclick={() => editor.chain().focus().redo().run()}><Redo2 size={18} aria-hidden="true" /></button>
     <details class="rich-inserts" bind:this={menu}>
-      <summary>Insert</summary>
+      <summary class="rich-tool" aria-label="Insert" title="Insert"><Plus size={18} aria-hidden="true" /></summary>
       <div class="rich-insert-items">
-        <label class="file-button">Upload media<input type="file" multiple accept="image/*,video/*,audio/*,.vtt" disabled={writesLocked} onchange={selectFiles} /></label>
-        <button type="button" onclick={() => choose('image')}>Image URL</button>
-        <button type="button" onclick={() => choose('video')}>Video URL</button>
-        <button type="button" onclick={() => choose('audio')}>Audio URL</button>
-        <button type="button" onclick={() => choose('link')}>Link</button>
-        <button type="button" onclick={() => choose('iframe')}>Iframe</button>
-        <button type="button" onclick={() => choose('molab')}>molab / marimo</button>
-        <button type="button" onclick={() => choose('html')}>Paste HTML</button>
-        <button type="button" onclick={() => { menu.open = false; editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); }}>Table</button>
+        <label class="file-button"><Upload size={16} aria-hidden="true" /> Upload media<input type="file" multiple accept="image/*,video/*,audio/*,.vtt" disabled={writesLocked} onchange={selectFiles} /></label>
+        <button type="button" onclick={() => choose('image')}><ImageIcon size={16} aria-hidden="true" /> Image URL</button>
+        <button type="button" onclick={() => choose('video')}><Video size={16} aria-hidden="true" /> Video URL</button>
+        <button type="button" onclick={() => choose('audio')}><AudioLines size={16} aria-hidden="true" /> Audio URL</button>
+        <button type="button" onclick={() => choose('link')}><Link2 size={16} aria-hidden="true" /> Link</button>
+        <button type="button" onclick={() => choose('iframe')}><PanelTop size={16} aria-hidden="true" /> Iframe</button>
+        <button type="button" onclick={() => choose('molab')}><Notebook size={16} aria-hidden="true" /> molab / marimo</button>
+        <button type="button" onclick={() => choose('html')}><FileCode size={16} aria-hidden="true" /> Paste HTML</button>
+        <button type="button" onclick={() => { menu.open = false; editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); }}><Table2 size={16} aria-hidden="true" /> Table</button>
       </div>
     </details>
   </div>
   {#if panel}
-    <div class="rich-insert-form">
+    <form class="rich-insert-form" onsubmit={(event) => { event.preventDefault(); add(); }}>
       {#if panel === 'html'}
         <label>HTML snippet<textarea rows="5" bind:value={html}></textarea></label>
         <label class="check"><input type="checkbox" bind:checked={keepHtml} /> Keep as an HTML block in Markdown</label>
       {:else}
-        <label>URL<input type="text" inputmode="url" bind:value={url} /></label>
-        <label>{panel === 'image' ? 'Alt text' : 'Label (optional)'}<input bind:value={title} /></label>
+        <label>URL<input type="text" inputmode="url" bind:this={urlInput} bind:value={url} /></label>
+        <label>{panel === 'image' ? 'Alt text' : panel === 'link' ? 'Link text (optional)' : 'Label (optional)'}<input bind:value={title} /></label>
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="toolbar">
-        <button type="button" class="primary" onclick={add}>Insert {panel === 'html' ? 'HTML' : panel}</button>
+        <button type="submit" class="primary">Insert {panel === 'html' ? 'HTML' : panel}</button>
         <button type="button" onclick={() => panel = ''}>Cancel</button>
       </div>
-    </div>
+    </form>
   {/if}
   <div class="rich-content article-content" bind:this={host}></div>
 </section>

@@ -6,8 +6,7 @@ const progress = (status) => parentPort.postMessage({ type: 'progress', status }
 try {
   let result;
   if (workerData.kind === 'build') {
-    progress('Building the static site…');
-    await build();
+    await build(progress);
   } else {
     result = await publish(workerData.message, progress, () => parentPort.postMessage({ type: 'pushed' }));
   }

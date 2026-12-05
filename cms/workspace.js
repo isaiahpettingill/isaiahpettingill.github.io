@@ -131,15 +131,29 @@ export async function status() {
   return { branch: await git('branch', '--show-current'), changes: await git('status', '--short', '--untracked-files=all') };
 }
 
-export async function build() {
-  return run('npm', 'run', 'build');
+export async function build(progress = () => {}) {
+  progress('Building the static site…');
+  const deadline = Date.now() + 120_000;
+  let waiting = false;
+  while (true) {
+    try {
+      return await run('npm', 'run', 'build');
+    } catch (error) {
+      if (!/Found another Vite build process for this project \(PID \d+\)/.test(error.message)) throw error;
+      if (Date.now() >= deadline) throw new Error('Timed out waiting for the other Vite build. ' + error.message);
+      if (!waiting) {
+        progress('Waiting for another Vite build to finish…');
+        waiting = true;
+      }
+      await setTimeout(2000);
+    }
+  }
 }
 
 export async function publish(message = 'Publish site content', progress = () => {}, onPushed = () => {}) {
   if ((await status()).branch !== 'main') throw new Error('Publish from the main branch.');
   if (await git('diff', '--cached', '--name-only')) throw new Error('The Git index has staged changes. Commit or unstage them before publishing.');
-  progress('Building the static site…');
-  await build();
+  await build(progress);
   const changed = await git('status', '--porcelain', '--untracked-files=all', '--', ...managed);
   if (changed) {
     const paths = managed.filter((path) => changed.split('\n').some((line) => line.includes(path + '/')));
