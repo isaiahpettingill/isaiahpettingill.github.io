@@ -1,7 +1,7 @@
 ---
 title: Remember ZomboCom?
 format: markdown
-draft: true
+draft: false
 categories:
   - nostalgia
   - NPU inference
