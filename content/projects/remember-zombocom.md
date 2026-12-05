@@ -7,7 +7,7 @@ categories:
   - NPU inference
 ---
 
-Remember zombo.com? You could do anything on that website until recently. I wanted my website to have the same charm, but I don't have a sexy culturally ambiguous accent or a cool 90s synth pad, so I had to get creative.
+Remember zombo.com? You could do anything on that website [until recently](https://www.webdesignmuseum.org/gallery/zombo-com-1999). I wanted my website to have the same charm, but I don't have a sexy, culturally ambiguous accent or a cool 90s synth pad, so I had to get creative.
 
 ## Background
 
