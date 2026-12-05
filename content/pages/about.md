@@ -8,8 +8,14 @@ handshake: https://byu.joinhandshake.com/profiles/69eu5m
 socials: []
 ---
 
-Software Developer and Data Engineer working in Utah.
+I am a professional software developer and data engineer working in Utah.
 
-Statistics and Data Science student at BYU.
+I build cool stuff for both for work and for fun/scientific interest.
 
-I build cool stuff for fun and for scientific interest.
+My very most excellent work is confidential per employer NDA, but this site attempts to provide some of my runner-up projects of the kind I can legally showcase. I've also included some things I've done over the years at BYU or in the pre-AI days. 
+
+Most of the coding I do now is with AI tools. I specialize in specialized AI harnesses, on-device inference, data pipelines, and rapid full stack development of business software. 
+
+My hobby projects consist largely of warehousing personal data, maxing out the AI inference capabilities of the devices I own, building games/game engines, and fusing retro and modern technology.
+
+This site is built in a local CMS that lets me publish to GitHub pages directly from the editor.
