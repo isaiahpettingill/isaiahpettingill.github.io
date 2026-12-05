@@ -42,7 +42,7 @@
 <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:p-3">Skip to content</a>
 <header class="shrink-0 border-b border-border">
   <div class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
-    <a class="font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')}>Isaiah Pettingill</a>
+    <a class="font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>Isaiah Pettingill</a>
     <nav aria-label="Main" class="desktop-navigation flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
       {@render headerLinks()}
     </nav>

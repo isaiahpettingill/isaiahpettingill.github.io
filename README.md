@@ -13,6 +13,9 @@ npm run cms
 
 Open [the local editor](http://127.0.0.1:4174). **Home / landing** edits the page at `/`. Use **New page** for a custom route such as `/notes/setup/`. Use **Site navigation** to arrange header links and footer columns. Pages need a published route before linking to them from the public navigation.
 
+
+Markdown opens in the visual editor. Switch to **Markdown + preview** to edit the source and see the site renderer. The visual editor's **Insert** menu has uploads, URLs, embeds, tables, and **Paste HTML**. Paste formatted content or literal HTML into the editor, or paste or drop image, audio, and video files to upload them. Use **Keep as an HTML block in Markdown** in the HTML dialog when you want to keep the snippet's structure.
+
 **Build** saves open edits and generates static HTML in a background worker. **Publish** also commits content and media changes on `main`, pushes to `origin/main`, and monitors GitHub Pages. You can keep editing and previewing during a job. Saves and uploads resume once the local build and Git steps are done. Keep the CMS server running to let the job finish. A draft is omitted from the website. Its files are visible in the GitHub repository if committed.
 
 ## Editing with a terminal or coding agent

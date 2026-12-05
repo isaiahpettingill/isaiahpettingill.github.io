@@ -1,7 +1,7 @@
 import { parse, stringify } from 'yaml';
 
 export const collections = ['pages', 'articles', 'projects'];
-export const pageSlugs = ['home', 'about', 'contact', 'articles', 'projects'];
+export const pageSlugs = ['home', 'about', 'articles', 'projects'];
 export const fields = {
   overview: 'Overview',
   github: 'GitHub',

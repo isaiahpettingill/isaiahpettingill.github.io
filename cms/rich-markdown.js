@@ -1,0 +1,121 @@
+import { Node } from '@tiptap/core';
+import { webUrl } from '../src/lib/content/model.js';
+import DOMPurify from 'dompurify';
+
+export function cleanHtml(html) {
+  return DOMPurify.sanitize(html, {
+    ADD_TAGS: ['iframe', 'source', 'track'],
+    ADD_ATTR: ['allowfullscreen', 'controls', 'loading'],
+    FORBID_TAGS: ['style', 'form', 'button', 'object', 'embed'],
+    FORBID_ATTR: ['style', 'srcdoc', 'autoplay', 'autofocus'],
+    ALLOW_DATA_ATTR: false
+  });
+}
+
+const protectedBlock = /^(?:\{\{<\s*(?:iframe|marimo|molab|video|audio)\s+[^\n]+?>\}\}[ \t]*(?:\r?\n|$)|\$\$[\s\S]+?\$\$[ \t]*(?:\r?\n|$)|(:{3,})[ \t]*\{\.callout-(?:note|tip|important|warning|caution)\}[^\n]*\r?\n[\s\S]+?^\1[ \t]*(?:\r?\n|$)|\[\^[^\]\n]+\]:[^\n]*(?:\n(?: {2,}|\t)[^\n]*)*(?:\r?\n|$))/m;
+const protectedInline = /^(?:\$(?![\s$])[^$\n]+?(?<!\s)\$(?![\d$])|\[\^[^\]\n]+\])/;
+
+function labelFor(source) {
+  return ({ iframe: 'Iframe', molab: 'molab notebook', marimo: 'marimo notebook', video: 'Video', audio: 'Audio' })[
+    source.match(/^(?:\{\{<\s*|<)([a-z]+)/i)?.[1]
+  ] || (source.startsWith('<') ? 'HTML snippet' : 'Markdown block');
+}
+
+function mediaPreview(source) {
+  const shortcode = /^\{\{<\s*(audio|video)\s+["']?([^\s"'<>]+)/i.exec(source);
+  let kind = shortcode?.[1];
+  let url = shortcode?.[2];
+  if (!kind && /^<(?:audio|video)\b/i.test(source)) {
+    const media = new DOMParser().parseFromString(source, 'text/html').querySelector('audio, video');
+    kind = media?.localName;
+    url = media?.getAttribute('src') || media?.querySelector('source')?.getAttribute('src');
+  }
+  const safeUrl = webUrl(url, true);
+  if (!kind || !safeUrl) return null;
+  const player = document.createElement(kind);
+  player.controls = true;
+  player.preload = 'metadata';
+  player.src = safeUrl;
+  return player;
+}
+
+export const SourceBlock = Node.create({
+  name: 'sourceBlock',
+  group: 'block',
+  atom: true,
+  addAttributes() { return { source: { default: '', rendered: false } }; },
+  parseHTML() {
+    return [
+      { tag: 'div[data-editor-source-block]', getAttrs: (element) => ({ source: element.dataset.editorSourceBlock }) },
+      ...['iframe', 'audio', 'video', 'figure', 'details', 'svg'].map((tag) => ({
+        tag, getAttrs: (element) => ({ source: cleanHtml(element.outerHTML) })
+      }))
+    ];
+  },
+  renderHTML({ node }) {
+    const source = node.attrs.source;
+    return ['div', { 'data-editor-source-block': source, class: 'rich-source-block' },
+      ['strong', labelFor(source)], ['code', source.length > 220 ? source.slice(0, 220) + '…' : source]];
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const source = node.attrs.source;
+      const dom = document.createElement('div');
+      const label = document.createElement('strong');
+      const player = mediaPreview(source);
+      dom.className = 'rich-source-block';
+      label.textContent = labelFor(source);
+      dom.append(label);
+      if (player) {
+        dom.append(player);
+      } else {
+        const sample = document.createElement('code');
+        sample.textContent = source.length > 220 ? source.slice(0, 220) + '…' : source;
+        dom.append(sample);
+      }
+      return { dom, stopEvent: (event) => Boolean(player && player.contains(event.target)) };
+    };
+  },
+  markdownTokenizer: {
+    name: 'sourceBlock',
+    level: 'block',
+    start: (source) => source.search(/^(?:\{\{<|\$\$|:{3,}[ \t]*\{\.callout-|\[\^[^\]\n]+\]:)/m),
+    tokenize(source) {
+      const match = protectedBlock.exec(source);
+      if (match?.index === 0) return { type: 'sourceBlock', raw: match[0] };
+    }
+  },
+  parseMarkdown: (token, helpers) => helpers.createNode('sourceBlock', { source: token.raw.trimEnd() }),
+  renderMarkdown: (node) => node.attrs.source
+});
+
+export const SourceInline = Node.create({
+  name: 'sourceInline',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes() { return { source: { default: '', rendered: false } }; },
+  parseHTML: () => [{ tag: 'code[data-editor-source-inline]', getAttrs: (element) => ({ source: element.dataset.editorSourceInline }) }],
+  renderHTML: ({ node }) => ['code', { 'data-editor-source-inline': node.attrs.source }, node.attrs.source],
+  markdownTokenizer: {
+    name: 'sourceInline',
+    level: 'inline',
+    start: (source) => source.search(/\$|\[\^/),
+    tokenize(source) {
+      const match = protectedInline.exec(source);
+      if (match) return { type: 'sourceInline', raw: match[0] };
+    }
+  },
+  parseMarkdown: (token, helpers) => helpers.createNode('sourceInline', { source: token.raw }),
+  renderMarkdown: (node) => node.attrs.source
+});
+
+export const RawHtml = SourceBlock.extend({
+  name: 'rawHtml',
+  markdownTokenName: 'html',
+  markdownTokenizer: null,
+  parseHTML: () => [],
+  parseMarkdown: (token, helpers) => token.block
+    ? helpers.createNode('rawHtml', { source: token.raw.trimEnd() })
+    : null
+});

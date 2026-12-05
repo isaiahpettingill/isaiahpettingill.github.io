@@ -73,3 +73,33 @@ summary { cursor: pointer; font-size: .85rem; }
 }
 .job-status details { flex-basis: 100%; min-width: 0; }
 .job-status pre { margin-top: .45rem; max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: .75rem; }
+.editor-mode button[aria-pressed="true"], .rich-toolbar button[aria-pressed="true"] {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--muted);
+}
+.rich-editor { background: white; border: 1px solid var(--border); }
+.rich-toolbar { padding: .65rem; border-bottom: 1px solid var(--border); }
+.rich-toolbar :is(button, summary, .file-button) { min-height: 2.5rem; }
+.rich-inserts { position: relative; }
+.rich-inserts summary { display: flex; align-items: center; border: 1px solid var(--border); padding: .45rem .75rem; }
+.rich-insert-items { position: absolute; z-index: 2; inset-inline-start: 0; top: calc(100% + .3rem); display: grid; gap: .25rem; width: 11rem; padding: .4rem; border: 1px solid var(--border); background: white; box-shadow: 0 6px 20px #0002; }
+.rich-insert-items :is(button, label) { text-align: start; }
+.rich-insert-form { display: grid; gap: .65rem; padding: .8rem; border-bottom: 1px solid var(--border); }
+.rich-content { max-width: none; }
+.rich-content .tiptap { min-height: 28rem; padding: clamp(.8rem, 3vw, 1.6rem); outline: 0; }
+.rich-content .tiptap > :first-child { margin-top: 0; }
+.rich-content .tiptap > * + * { margin-top: .8rem; }
+.rich-content .tiptap :is(img, table) { max-width: 100%; }
+.rich-content .tiptap img { display: inline-block; vertical-align: middle; }
+.rich-content .tiptap .tableWrapper { overflow-x: auto; }
+.rich-content .tiptap table { table-layout: fixed; width: 100%; }
+.rich-content .tiptap li[data-type="taskItem"] { display: flex; align-items: baseline; gap: .6rem; }
+.rich-content .tiptap li[data-type="taskItem"] label { display: block; }
+.rich-content .tiptap .selectedCell, .rich-content .tiptap .ProseMirror-selectednode { outline: 2px solid var(--primary); }
+.rich-source-block { display: grid; gap: .25rem; border: 1px solid var(--border); border-left: 3px solid var(--primary); background: var(--muted); padding: .65rem; }
+.rich-source-block code { font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .rich-content .tiptap { min-height: 16rem; }
+  .rich-insert-items { position: static; box-shadow: none; width: auto; }
+}

@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { EditorView, basicSetup } from 'codemirror';
   import { Compartment } from '@codemirror/state';
+  import RichEditor from './RichEditor.svelte';
   import NavigationEditor from './NavigationEditor.svelte';
   import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
   import { fields, aboutFields, linkFields, pageSlugs } from '../src/lib/content/model.js';
@@ -43,6 +44,8 @@
   let isAbout = $derived(isPage && document.slug === 'about');
   let slugEdited = false;
   let editor;
+  let richEditor = $state();
+  let editorMode = $state('visual');
   let editorHost = $state();
   let previewTimer;
   let previewRequest;
@@ -62,6 +65,7 @@
   function queuePreview() {
     clearTimeout(previewTimer);
     previewRequest?.abort();
+    if (canEditBody && editorMode === 'visual') return;
     if (document.meta.format === 'quarto' && !document.quarto) {
       preview = '';
       previewError = 'Choose a rendered Quarto HTML file to preview it.';
@@ -109,9 +113,8 @@
     htmlFile = entry.quarto ? `${entry.slug}.html` : '';
     slugEdited = Boolean(entry.slug);
     changed = false;
-    synchronizing = true;
-    if (editor) editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: entry.markdown } });
-    synchronizing = false;
+    replaceSource();
+    richEditor?.load(entry.markdown, true);
     await tick();
     queuePreview();
   }
@@ -142,31 +145,60 @@
     }
   }
 
-  function insert(text) {
-    const selection = editor.state.selection.main;
-    editor.dispatch({ changes: { from: selection.from, to: selection.to, insert: text },
-      selection: { anchor: selection.from + text.length } });
-    editor.focus();
+  function replaceSource() {
+    if (!editor || editor.state.doc.toString() === document.markdown) return;
+    synchronizing = true;
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: document.markdown } });
+    synchronizing = false;
   }
 
-  function upload(event, photo = false) {
-    const file = event.currentTarget.files[0];
-    event.currentTarget.value = '';
-    if (!file) return;
+  async function changeMode(mode) {
+    if (editorMode === mode) return;
+    if (mode === 'source') replaceSource();
+    else richEditor?.load(document.markdown);
+    editorMode = mode;
+    await tick();
+    queuePreview();
+  }
+
+  function updateMarkdown(markdown) {
+    if (document.markdown === markdown) return;
+    document.markdown = markdown;
+    changed = true;
+    queuePreview();
+  }
+
+  function uploadName(file) {
+    if (/\.[a-z0-9]+$/i.test(file.name)) return file.name;
+    const extension = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'video/quicktime': 'mov' }[file.type]
+      || file.type.split('/')[1];
+    return extension ? (file.name || 'clipboard') + '.' + extension : file.name;
+  }
+
+  function uploadFiles(files, photo = false) {
+    if (writesLocked) {
+      notice = 'Uploads resume after the local build and Git steps.';
+      return;
+    }
     return action('Uploading media…', async () => {
-      const { url, type } = await api('media?name=' + encodeURIComponent(file.name), file, true);
-      if (photo) {
-        document.meta.photo = url;
-        changed = true;
-      } else if (type.startsWith('image/')) {
-        insert(`\n![${file.name.replace(/[\[\]]/g, '')}](${url})\n`);
-      } else if (type.startsWith('video/') || type.startsWith('audio/')) {
-        insert(`\n{{< ${type.split('/')[0]} "${url}" >}}\n`);
-      } else {
-        insert(`\n[Captions](${url})\n`);
+      for (const file of files) {
+        const filename = uploadName(file);
+        const media = await api('media?name=' + encodeURIComponent(filename), file, true);
+        if (photo) {
+          document.meta.photo = media.url;
+          changed = true;
+        } else {
+          richEditor.insertMedia(media, filename);
+        }
       }
       await loadWorkspace();
     });
+  }
+
+  function uploadPhoto(event) {
+    const files = Array.from(event.currentTarget.files);
+    event.currentTarget.value = '';
+    if (files.length) uploadFiles(files, true);
   }
 
   function importQuarto(event) {
@@ -239,9 +271,7 @@
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || synchronizing) return;
-          document.markdown = update.state.doc.toString();
-          changed = true;
-          queuePreview();
+          updateMarkdown(update.state.doc.toString());
         })],
       parent: editorHost
     });
@@ -348,7 +378,7 @@
             {#each Object.entries(aboutFields) as [key, label]}
               <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
             {/each}
-            <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => upload(event, true)} /></label>
+            <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={uploadPhoto} /></label>
             {#each socials as social, index}
               <div class="social-row">
                 <label>Social label<input bind:value={social.label} /></label>
@@ -363,15 +393,20 @@
       <div class="toolbar edit-tools">
         <button class="primary" disabled={writesLocked} onclick={() => action('Saving…', async () => { await save(); notice = 'Saved locally.'; })}>Save</button>
         {#if canEditBody}
-          <label class="file-button">Upload media<input type="file" accept="image/*,video/*,audio/*,.vtt" disabled={writesLocked} onchange={(event) => upload(event)} /></label>
-          <button onclick={() => insert('\n{{< iframe "https://example.com/embed" "Embedded content" >}}\n')}>Insert iframe</button>
-          <button onclick={() => insert('\n{{< molab "https://marimo.app/github/OWNER/REPO/blob/main/notebook.py/wasm?embed=true" "Notebook" >}}\n')}>Insert notebook</button>
+          <div class="toolbar editor-mode" aria-label="Editor mode">
+            <button type="button" aria-pressed={editorMode === 'visual'} onclick={() => changeMode('visual')}>Visual</button>
+            <button type="button" aria-pressed={editorMode === 'source'} onclick={() => changeMode('source')}>Markdown + preview</button>
+          </div>
         {:else}
           <label class="file-button">Import HTML<input type="file" accept=".html,.htm,text/html" onchange={importQuarto} /></label>
           {#if htmlFile}<span>{htmlFile}</span>{/if}
         {/if}
       </div>
-      <div class="editor-layout" class:single={!canEditBody}>
+      <div hidden={!canEditBody || editorMode !== 'visual'}>
+        <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
+          onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} />
+      </div>
+      <div class="editor-layout" hidden={canEditBody && editorMode !== 'source'} class:single={!canEditBody}>
         <section hidden={!canEditBody}>
           <h2>Markdown</h2>
           <div class="editor" bind:this={editorHost}></div>
