@@ -4,6 +4,7 @@
   import { Compartment } from '@codemirror/state';
   import RichEditor from './RichEditor.svelte';
   import NavigationEditor from './NavigationEditor.svelte';
+  import { languages } from '@codemirror/language-data';
   import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
   import { fields, aboutFields, linkFields, pageSlugs } from '../src/lib/content/model.js';
 
@@ -267,7 +268,7 @@
   onMount(() => {
     editor = new EditorView({
       doc: document.markdown,
-      extensions: [basicSetup, editable.of(EditorView.editable.of(true)), markdownLanguage(), EditorView.lineWrapping,
+      extensions: [basicSetup, editable.of(EditorView.editable.of(true)), markdownLanguage({ codeLanguages: languages }), EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || synchronizing) return;

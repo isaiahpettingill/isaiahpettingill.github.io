@@ -7,6 +7,10 @@
   } from '@lucide/svelte';
   import { Editor } from '@tiptap/core';
   import { StarterKit } from '@tiptap/starter-kit';
+  import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
+  import { common, createLowlight } from 'lowlight';
+  import r from 'highlight.js/lib/languages/r';
+  import julia from 'highlight.js/lib/languages/julia';
   import { Markdown } from '@tiptap/markdown';
   import { Image } from '@tiptap/extension-image';
   import { TableKit } from '@tiptap/extension-table';
@@ -18,6 +22,10 @@
   let host = $state();
   let editor = $state.raw();
   let toolbarVersion = $state(0);
+  let codeLanguage = $derived.by(() => {
+    toolbarVersion;
+    return editor?.getAttributes('codeBlock').language ?? '';
+  });
   let menu = $state();
   let urlInput = $state();
   let panel = $state('');
@@ -27,6 +35,9 @@
   let keepHtml = $state(false);
   let error = $state('');
   let loaded;
+
+  const lowlight = createLowlight({ ...common, r, julia });
+  const codeLanguages = lowlight.listLanguages().sort();
 
   const formats = [
     ['Bold', Bold, 'bold', (chain) => chain.toggleBold()],
@@ -45,8 +56,9 @@
     return new Editor({
       element: host,
       extensions: [
-        StarterKit.configure({ link: { openOnClick: false }, underline: false }),
+        StarterKit.configure({ codeBlock: false, link: { openOnClick: false }, underline: false }),
         Markdown,
+        CodeBlockLowlight.configure({ lowlight }),
         Image.configure({ inline: true, allowBase64: true }),
         TableKit,
         TaskList,
@@ -216,6 +228,18 @@
       </div>
     </details>
   </div>
+  {#if active('codeBlock')}
+    <label class="rich-code-language">
+      Code language
+      <input list="code-languages" placeholder="Auto-detect" value={codeLanguage}
+        onchange={(event) => editor.commands.updateAttributes('codeBlock', {
+          language: event.currentTarget.value.trim().toLowerCase() || null
+        })} />
+    </label>
+    <datalist id="code-languages">
+      {#each codeLanguages as language}<option value={language}></option>{/each}
+    </datalist>
+  {/if}
   {#if panel}
     <form class="rich-insert-form" onsubmit={(event) => { event.preventDefault(); add(); }}>
       {#if panel === 'html'}

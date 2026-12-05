@@ -49,7 +49,25 @@
 .article-content .content-embed { border: 1px solid var(--border); text-align: right; }
 .article-content .embed-fullscreen { display: inline-block; padding: .3rem .65rem; font-size: .85rem; }
 .article-content iframe { display: block; width: 100%; background: var(--muted); }
-.article-content .hljs-keyword, .article-content .sourceCode .kw { color: #7041a2; }
-.article-content .hljs-string, .article-content .sourceCode .st { color: #16714f; }
-.article-content .hljs-comment, .article-content .sourceCode .co { color: var(--muted-foreground); }
-.article-content .hljs-number, .article-content .sourceCode .dv { color: #99542d; }
+.article-content {
+  --syntax-keyword: #7041a2;
+  --syntax-string: #16714f;
+  --syntax-literal: #8a471e;
+  --syntax-symbol: #135d87;
+  --syntax-type: #8e3265;
+  --syntax-comment: #54616d;
+}
+.dark .article-content {
+  --syntax-keyword: #d4b2ff;
+  --syntax-string: #84dbb3;
+  --syntax-literal: #ffc395;
+  --syntax-symbol: #91cfff;
+  --syntax-type: #ffa9ce;
+  --syntax-comment: #bac4ce;
+}
+.article-content :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .sourceCode .kw, .sourceCode .pp) { color: var(--syntax-keyword); }
+.article-content :is(.hljs-string, .hljs-regexp, .hljs-addition, .sourceCode .st, .sourceCode .ch) { color: var(--syntax-string); }
+.article-content :is(.hljs-number, .hljs-literal, .sourceCode .dv, .sourceCode .fl) { color: var(--syntax-literal); }
+.article-content :is(.hljs-title, .hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-class, .sourceCode .fu, .sourceCode .at) { color: var(--syntax-symbol); }
+.article-content :is(.hljs-built_in, .hljs-type, .hljs-params, .hljs-variable, .hljs-deletion, .sourceCode .dt, .sourceCode .va) { color: var(--syntax-type); }
+.article-content :is(.hljs-comment, .hljs-quote, .sourceCode .co) { color: var(--syntax-comment); font-style: italic; }

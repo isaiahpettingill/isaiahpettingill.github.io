@@ -103,3 +103,4 @@ summary { cursor: pointer; font-size: .85rem; }
   .rich-content .tiptap { min-height: 16rem; }
   .rich-insert-items { position: static; box-shadow: none; width: auto; }
 }
+.rich-code-language { padding: .5rem .65rem; border-bottom: 1px solid var(--border); grid-template-columns: auto minmax(0, 12rem); align-items: center; }

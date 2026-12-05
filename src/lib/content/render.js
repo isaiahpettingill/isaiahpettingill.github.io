@@ -68,6 +68,11 @@ markdown.use({
   }]
 });
 
+const autoLanguages = [
+  'bash', 'c', 'cpp', 'css', 'go', 'java', 'javascript', 'json', 'julia', 'python', 'r',
+  'ruby', 'rust', 'sql', 'typescript', 'xml', 'yaml'
+];
+
 const mathTags = 'math semantics annotation mrow mi mn mo mtext mspace msup msub msubsup mfrac msqrt mroot mtable mtr mtd mover munder munderover mpadded mphantom menclose'.split(' ');
 
 export function renderContent({ markdown: source = '', quarto = '' }) {
@@ -80,8 +85,14 @@ export function renderContent({ markdown: source = '', quarto = '' }) {
   root.find('pre > code').each((_, node) => {
     const code = $(node);
     const language = (code.attr('class') || '').match(/(?:^|\s)language-([\w+-]+)/)?.[1];
-    if (language && hljs.getLanguage(language) && !code.children().length) {
-      code.addClass('hljs').html(hljs.highlight(code.text(), { language }).value);
+    if (code.children().length) return;
+    const text = code.text();
+    if (!text.trim()) return;
+    if (language && hljs.getLanguage(language)) {
+      code.addClass('hljs').html(hljs.highlight(text, { language }).value);
+    } else if (!quarto && !language && text.length <= 10_000) {
+      const result = hljs.highlightAuto(text, autoLanguages);
+      if (result.relevance > 0) code.addClass('hljs').html(result.value);
     }
   });
   root.find('iframe').each((_, node) => {

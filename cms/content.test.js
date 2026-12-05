@@ -59,3 +59,13 @@ test('navigation preserves sorted links and accepts footer contact links', () =>
   assert.deepEqual(validateNavigation(navigation), navigation);
   assert.throws(() => validateNavigation({ ...navigation, header: [{ label: 'Unsafe', href: '//example.com' }] }), /valid site path/);
 });
+
+test('highlights Markdown fences and preserves explicit plain text', () => {
+  const sample = ['def greet():', '    return "<hello>"', '    # comment'];
+  const html = (language) => renderContent({ markdown: ['```' + language, ...sample, '```'].join('\n') });
+  assert.match(html('py'), /class="hljs-keyword">def/);
+  assert.match(html('py'), /class="hljs-string">"&lt;hello&gt;"/);
+  assert.match(html(''), /class="hljs-comment"/);
+  assert.doesNotMatch(html('plaintext'), /<span/);
+  assert.doesNotMatch(html('unknown-language'), /<span/);
+});
