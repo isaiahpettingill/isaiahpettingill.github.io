@@ -5,7 +5,10 @@
 @import "@fontsource-variable/noto-sans";
 
 @import "katex/dist/katex.min.css";
+@import "@catppuccin/palette/css/catppuccin.css";
+@import "@catppuccin/highlightjs/css/catppuccin-variables.css";
 @import "./lib/content/content.css";
+@import "./lib/content/code.css";
 
 @custom-variant dark (&:is(.dark *));
 

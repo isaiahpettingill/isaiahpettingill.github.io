@@ -1,0 +1,37 @@
+/* Apply the system color scheme to code without changing the surrounding page. */
+.article-content :is(pre, :not(pre) > code) {
+  color-scheme: light dark;
+  --ctp-text: light-dark(var(--ctp-latte-text), var(--ctp-mocha-text));
+  --ctp-base: light-dark(var(--ctp-latte-base), var(--ctp-mocha-base));
+  --ctp-mauve: light-dark(var(--ctp-latte-mauve), var(--ctp-mocha-mauve));
+  --ctp-red: light-dark(var(--ctp-latte-red), var(--ctp-mocha-red));
+  --ctp-yellow: light-dark(var(--ctp-latte-yellow), var(--ctp-mocha-yellow));
+  --ctp-peach: light-dark(var(--ctp-latte-peach), var(--ctp-mocha-peach));
+  --ctp-sky: light-dark(var(--ctp-latte-sky), var(--ctp-mocha-sky));
+  --ctp-subtext1: light-dark(var(--ctp-latte-subtext1), var(--ctp-mocha-subtext1));
+  --ctp-teal: light-dark(var(--ctp-latte-teal), var(--ctp-mocha-teal));
+  --ctp-pink: light-dark(var(--ctp-latte-pink), var(--ctp-mocha-pink));
+  --ctp-green: light-dark(var(--ctp-latte-green), var(--ctp-mocha-green));
+  --ctp-subtext0: light-dark(var(--ctp-latte-subtext0), var(--ctp-mocha-subtext0));
+  --ctp-flamingo: light-dark(var(--ctp-latte-flamingo), var(--ctp-mocha-flamingo));
+  --ctp-blue: light-dark(var(--ctp-latte-blue), var(--ctp-mocha-blue));
+  --ctp-overlay2: light-dark(var(--ctp-latte-overlay2), var(--ctp-mocha-overlay2));
+  --ctp-sapphire: light-dark(var(--ctp-latte-sapphire), var(--ctp-mocha-sapphire));
+  background: var(--ctp-base);
+  color: var(--ctp-text);
+  font-size: .875em;
+}
+
+.article-content pre { padding: 1rem; line-height: 1.6; }
+.article-content pre code { font-size: inherit; }
+.article-content :not(pre) > code { padding: .1em .25em; }
+
+/* Quarto uses Pandoc token classes instead of Highlight.js. */
+.article-content .sourceCode :is(.kw, .cf, .va) { color: var(--ctp-mauve); }
+.article-content .sourceCode :is(.st, .ch, .ss, .sc) { color: var(--ctp-green); }
+.article-content .sourceCode :is(.dv, .bn, .fl, .cn, .pp) { color: var(--ctp-peach); }
+.article-content .sourceCode :is(.fu, .at) { color: var(--ctp-blue); }
+.article-content .sourceCode .dt { color: var(--ctp-yellow); }
+.article-content .sourceCode .op { color: var(--ctp-sky); }
+.article-content .sourceCode :is(.bu, .er) { color: var(--ctp-red); }
+.article-content .sourceCode :is(.co, .do) { color: var(--ctp-overlay2); font-style: italic; }

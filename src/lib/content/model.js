@@ -16,6 +16,7 @@ export const fields = {
 export const aboutFields = {
   photo: 'Profile picture',
   email: 'Email',
+  github: 'GitHub',
   linkedin: 'LinkedIn',
   handshake: 'Handshake',
   discord: 'Discord'

@@ -5,7 +5,7 @@
   let details = $derived(Object.entries(fields).filter(([key]) => key !== 'overview' && entry.meta[key]));
   let profile = $derived(about && (Boolean(entry.meta.photo) || socials.length > 0));
   let socials = $derived([
-    ...['email', 'linkedin', 'handshake', 'discord'].flatMap((key) => entry.meta[key] ? [{
+    ...['email', 'github', 'linkedin', 'handshake', 'discord'].flatMap((key) => entry.meta[key] ? [{
       label: aboutFields[key], url: key === 'email' ? 'mailto:' + entry.meta[key] : webUrl(entry.meta[key], true), value: entry.meta[key]
     }] : []),
     ...(entry.meta.socials || [])

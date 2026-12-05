@@ -11,6 +11,8 @@
     "test": "node --test"
   },
   "devDependencies": {
+    "@catppuccin/highlightjs": "^1.0.1",
+    "@catppuccin/palette": "^1.8.0",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language-data": "^6.5.2",
     "@codemirror/state": "^6.7.6",

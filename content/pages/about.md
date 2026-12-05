@@ -2,6 +2,7 @@
 title: About
 photo: /images/isaiah-pettingill.jpg
 format: markdown
+github: https://github.com/isaiahpettingill
 linkedin: https://www.linkedin.com/in/isaiah-p-a04a5231a/
 handshake: https://byu.joinhandshake.com/profiles/69eu5m
 socials: []
