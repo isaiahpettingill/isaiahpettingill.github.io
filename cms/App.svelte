@@ -373,6 +373,7 @@
         {/if}
         {#if !isPage}
           <label>Categories<input placeholder="Graphics, Research" bind:value={categoryText} /></label>
+          <label>Publication date<input type="date" bind:value={document.meta.date} /></label>
         {/if}
         <label>Format
           <select bind:value={document.meta.format} onchange={() => tick().then(queuePreview)}>
@@ -384,18 +385,19 @@
           <label class="check"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
         {/if}
       </div>
+      <fieldset class="metadata cover-image">
+        <legend>Page cover</legend>
+        <div class="properties">
+          <label>Cover title (optional)<input placeholder={document.meta.title || 'Use page title'} bind:value={document.meta.coverTitle} /></label>
+          <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
+          <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
+          <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
+        </div>
+        {#if coverPreview}
+          <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
+        {/if}
+      </fieldset>
       {#if !isPage}
-        <fieldset class="metadata cover-image">
-          <legend>Cover image</legend>
-          <div class="properties">
-            <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
-            <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
-            <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
-          </div>
-          {#if coverPreview}
-            <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
-          {/if}
-        </fieldset>
         <details class="metadata">
           <summary>Article and project details</summary>
           <div class="properties">
@@ -461,7 +463,7 @@
         <section class="preview">
           <h2>Preview</h2>
           <div class="preview-body">
-            <h3>{document.meta.title || 'Untitled'}</h3>
+            <h3>{document.meta.coverTitle?.trim() || document.meta.title || 'Untitled'}</h3>
             {#if document.meta.overview}<div class="entry-overview">{document.meta.overview}</div>{/if}
             {#if previewError}<p class="error">{previewError}</p>{/if}
             <div class="article-content">{@html preview}</div>

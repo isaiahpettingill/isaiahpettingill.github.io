@@ -2,6 +2,7 @@
   import { fields, linkFields, aboutFields, webUrl } from './model.js';
 
   let { entry, home = false, about = false, reading = false } = $props();
+  let headline = $derived(entry.meta.coverTitle?.trim() || entry.meta.title);
   let details = $derived(Object.entries(fields).filter(([key]) => key !== 'overview' && entry.meta[key]));
   let profile = $derived(about && (Boolean(entry.meta.photo) || socials.length > 0));
   let socials = $derived([
@@ -17,17 +18,17 @@
   <article class="min-w-0">
     {#if reading}
       <header class="reading-header">
-        <h1 class="entry-title">{entry.meta.title}</h1>
+        <h1 class="entry-title">{headline}</h1>
         {#if entry.meta.overview}<p class="reading-subtitle">{entry.meta.overview}</p>{/if}
         {#if entry.meta.date}<time datetime={entry.meta.date}>{entry.meta.date}</time>{/if}
       </header>
-      {#if entry.meta.cover}
-        <figure class="reading-cover">
-          <img src={entry.meta.cover} alt={entry.meta.coverAlt || ''} fetchpriority="high" />
-        </figure>
-      {/if}
     {:else}
-      <h1 class={home ? 'entry-title landing-title' : 'entry-title'}>{entry.meta.title}</h1>
+      <h1 class={home ? 'entry-title landing-title' : 'entry-title'}>{headline}</h1>
+    {/if}
+    {#if entry.meta.cover}
+      <figure class="reading-cover">
+        <img src={entry.meta.cover} alt={entry.meta.coverAlt || ''} fetchpriority="high" />
+      </figure>
     {/if}
     {#if !reading && entry.meta.overview}
       <section class="entry-overview" aria-label="Overview">

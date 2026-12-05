@@ -22,7 +22,7 @@ export const aboutFields = {
   discord: 'Discord'
 };
 export const linkFields = ['github', 'project', 'huggingface', 'kaggle', 'download', 'itch'];
-const coverFields = { cover: 'Cover image', coverAlt: 'Cover image alt text' };
+const coverFields = { coverTitle: 'Cover title', cover: 'Cover image', coverAlt: 'Cover image alt text' };
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const reservedRoots = new Set([...pageSlugs, 'easter-eggs', 'zombo', 'images', 'media', 'api']);

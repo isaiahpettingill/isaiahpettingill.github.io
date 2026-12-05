@@ -54,6 +54,7 @@ export function getCollection(collection) {
   index.addAll(entries.map(({ slug, meta }) => ({
     slug,
     title: meta.title,
+    coverTitle: meta.coverTitle || '',
     overview: meta.overview || '',
     categories: (meta.categories || []).join(' '),
     body: searchText(getEntry(collection, slug).html)

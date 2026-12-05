@@ -113,6 +113,9 @@ export async function saveEntry({ collection, slug, meta, markdown, quarto = '',
   if (collection === 'pages' && pageSlugs.includes(slug) && meta.draft) throw new Error('Site pages cannot be drafts.');
   if (meta.format === 'quarto' && !/<(?:html|body|main)(?:\s|>)/i.test(quarto)) throw new Error('Choose a rendered Quarto HTML document.');
 
+  if (collection !== 'pages' && !meta.draft && !meta.date && (!before || before.meta.draft)) {
+    meta = { ...meta, date: new Date().toISOString().slice(0, 10) };
+  }
   const source = serializeEntry(moveTo ? { ...meta, movedFrom: collection } : meta, markdown);
   if (moveTo) {
     const destination = paths(moveTo, slug);

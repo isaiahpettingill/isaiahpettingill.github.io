@@ -1,3 +1,7 @@
-import { getEntry } from '#lib/content/site.server.js';
+import { getEntry, listEntries } from '#lib/content/site.server.js';
 
-export const load = () => ({ entry: getEntry('pages', 'home') });
+export const load = () => ({
+  entry: getEntry('pages', 'home'),
+  recentProjects: listEntries('projects').slice(0, 3),
+  recentPosts: listEntries('articles').slice(0, 3)
+});

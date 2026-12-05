@@ -20,7 +20,7 @@ Click a link in the visual editor to edit its text or URL, or choose **Open link
 
 Press **Ctrl+S** (or **Cmd+S** on macOS) to save the open entry locally from either editor.
 
-Projects and Articles show nine published entries per page, with search and category filters. In the CMS, use **Cover image** to upload an image or enter its URL and add optional alt text. The same image appears on the card and above the body on the entry page. These values are saved as `cover` and `coverAlt` in Markdown front matter. Cards without a cover use a placeholder.
+Projects and Articles show nine published entries per page, with search and category filters. Home shows up to three of the newest published entries from each collection, ordered by publication date. In the CMS, use **Page cover** to set an optional headline, upload an image or enter its URL, and add optional alt text. The cover title changes the headline on the page without renaming it. The image appears above the page body and on article or project cards. These values are saved as `coverTitle`, `cover`, and `coverAlt` in Markdown front matter.
 
 **Build** saves open edits and generates static HTML in a background worker. **Publish** also commits content and media changes on `main`, pushes to `origin/main`, and monitors GitHub Pages. You can keep editing and previewing during a job. Saves and uploads resume once the local build and Git steps are done. Keep the CMS server running to let the job finish. A draft is omitted from the website. Its files are visible in the GitHub repository if committed.
 
