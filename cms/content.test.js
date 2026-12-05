@@ -14,6 +14,17 @@ test('round trips optional CMS metadata and validates links', () => {
   assert.throws(() => serializeEntry({ title: 'Demo', github: 'javascript:invalid' }, ''), /valid URL/);
 });
 
+test('round trips a card cover and optional alt text', () => {
+  for (const cover of ['/media/chart.webp', 'https://example.com/cover.jpg']) {
+    const meta = { title: 'Demo', cover, coverAlt: 'A chart with two series' };
+    assert.deepEqual(parseEntry(serializeEntry(meta, '')).meta, meta);
+  }
+  for (const cover of ['//example.org/cover.png', 'javascript:invalid', 'data:image/png;base64,abc']) {
+    assert.throws(() => serializeEntry({ title: 'Demo', cover }, ''), /valid URL for Cover image/);
+  }
+  assert.throws(() => serializeEntry({ title: 'Demo', coverAlt: 42 }, ''), /Cover image alt text must be text/);
+});
+
 test('renders GFM, Quarto callouts, media, math, and footnotes', () => {
   const html = renderContent({ markdown: [
     '| A | B |', '| - | - |', '| x | y |', '',

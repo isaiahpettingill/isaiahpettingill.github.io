@@ -21,6 +21,7 @@ export const aboutFields = {
   discord: 'Discord'
 };
 export const linkFields = ['github', 'project', 'huggingface', 'kaggle', 'download', 'itch'];
+const coverFields = { cover: 'Cover image', coverAlt: 'Cover image alt text' };
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const reservedRoots = new Set([...pageSlugs, 'easter-eggs', 'zombo', 'images', 'media', 'api']);
@@ -49,11 +50,12 @@ export function parseEntry(source) {
   if (!match) throw new Error('Content must start with YAML front matter.');
   const meta = parse(match[1]);
   if (!meta || typeof meta.title !== 'string' || !meta.title.trim()) throw new Error('A title is required.');
-  for (const field of Object.keys({ ...fields, ...aboutFields })) {
-    if (meta[field] != null && typeof meta[field] !== 'string') throw new Error(`${fields[field]} must be text.`);
+  const labels = { ...fields, ...aboutFields, ...coverFields };
+  for (const [field, label] of Object.entries(labels)) {
+    if (meta[field] != null && typeof meta[field] !== 'string') throw new Error(`${label} must be text.`);
   }
-  for (const field of [...linkFields, 'photo', 'linkedin', 'handshake']) {
-    if (meta[field] && !webUrl(meta[field], true)) throw new Error(`Enter a valid URL for ${(fields[field] || aboutFields[field])}.`);
+  for (const field of [...linkFields, 'photo', 'linkedin', 'handshake', 'cover']) {
+    if (meta[field] && !webUrl(meta[field], true)) throw new Error(`Enter a valid URL for ${labels[field]}.`);
   }
   if (meta.email && !/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(meta.email)) throw new Error('Enter a valid email address.');
   if (meta.socials != null && (!Array.isArray(meta.socials) || meta.socials.some((social) =>

@@ -6,7 +6,7 @@
   import NavigationEditor from './NavigationEditor.svelte';
   import { languages } from '@codemirror/language-data';
   import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
-  import { fields, aboutFields, linkFields, pageSlugs } from '../src/lib/content/model.js';
+  import { fields, aboutFields, linkFields, pageSlugs, webUrl } from '../src/lib/content/model.js';
 
   const newDocument = (collection = 'articles') => ({
     collection, slug: '', meta: { title: '', format: 'markdown', draft: true }, markdown: '', quarto: '', revision: null
@@ -43,6 +43,7 @@
   let isPage = $derived(document.collection === 'pages');
   let isFixedPage = $derived(isPage && pageSlugs.includes(document.slug) && Boolean(document.revision));
   let isAbout = $derived(isPage && document.slug === 'about');
+  let coverPreview = $derived(webUrl(document.meta.cover, true));
   let pagePath = $derived.by(() => {
     const slug = document.slug.replace(/^\/+|\/+$/g, '');
     if (!slug || (isPage && slug === 'home')) return '/';
@@ -181,17 +182,17 @@
     return extension ? (file.name || 'clipboard') + '.' + extension : file.name;
   }
 
-  function uploadFiles(files, photo = false) {
+  function uploadFiles(files, imageField) {
     if (writesLocked) {
       notice = 'Uploads resume after the local build and Git steps.';
       return;
     }
-    return action('Uploading media…', async () => {
+    return action(imageField === 'cover' ? 'Uploading cover image…' : 'Uploading media…', async () => {
       for (const file of files) {
         const filename = uploadName(file);
         const media = await api('media?name=' + encodeURIComponent(filename), file, true);
-        if (photo) {
-          document.meta.photo = media.url;
+        if (imageField) {
+          document.meta[imageField] = media.url;
           changed = true;
         } else {
           richEditor.insertMedia(media, filename);
@@ -201,10 +202,15 @@
     });
   }
 
-  function uploadPhoto(event) {
-    const files = Array.from(event.currentTarget.files);
+  function uploadImage(event, field) {
+    const file = event.currentTarget.files[0];
     event.currentTarget.value = '';
-    if (files.length) uploadFiles(files, true);
+    if (!file) return;
+    if (!/\.(png|jpe?g|webp|gif|avif)$/i.test(uploadName(file))) {
+      notice = 'Choose a PNG, JPEG, WebP, GIF, or AVIF image.';
+      return;
+    }
+    uploadFiles([file], field);
   }
 
   function importQuarto(event) {
@@ -362,6 +368,17 @@
         {/if}
       </div>
       {#if !isPage}
+        <fieldset class="metadata cover-image">
+          <legend>Card cover image</legend>
+          <div class="properties">
+            <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
+            <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
+            <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
+          </div>
+          {#if coverPreview}
+            <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
+          {/if}
+        </fieldset>
         <details class="metadata">
           <summary>Article and project details</summary>
           <div class="properties">
@@ -384,7 +401,7 @@
             {#each Object.entries(aboutFields) as [key, label]}
               <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
             {/each}
-            <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={uploadPhoto} /></label>
+            <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => uploadImage(event, 'photo')} /></label>
             {#each socials as social, index}
               <div class="social-row">
                 <label>Social label<input bind:value={social.label} /></label>

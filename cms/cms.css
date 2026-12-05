@@ -28,6 +28,9 @@ label.check { display: flex; align-items: center; flex-direction: row; min-heigh
 .metadata { margin-top: .8rem; border: 1px solid var(--border); background: white; padding: .65rem; }
 summary { cursor: pointer; font-size: .85rem; }
 .metadata .properties, .metadata button { margin-top: .65rem; }
+.cover-image legend { padding-inline: .25rem; font-size: .8rem; font-weight: 600; }
+.cover-image .properties { margin-top: 0; }
+.cover-preview { width: min(100%, 14rem); aspect-ratio: 16 / 9; object-fit: cover; margin-top: .65rem; background: var(--muted); }
 .edit-tools { margin-block: .85rem; }
 .file-button { position: relative; display: inline-block; overflow: hidden; }
 .file-button input { position: absolute; opacity: 0; inset: 0; width: 100%; cursor: pointer; }
