@@ -25,6 +25,19 @@
     cursor: pointer;
   }
 
+  .playback-label {
+    display: none;
+    position: absolute;
+    top: calc(100% + .65rem);
+    left: 50%;
+    transform: translateX(-50%);
+    font: 600 .875rem/1.4 system-ui, sans-serif;
+    color: #282046;
+    white-space: nowrap;
+  }
+
+  .embedded .playback-label { display: block; }
+
   .spinner:focus-visible {
     outline: 2px solid #282046;
     outline-offset: 0.5rem;
@@ -96,14 +109,20 @@
     </span>
     <i class="dot core"></i>
   </span>
+  <span class="playback-label" aria-hidden="true">Play welcome loop</span>
 </button>
-<audio src="welcome.mp3?v=3" autoplay loop preload="auto"></audio>
+<audio src="welcome.mp3?v=3" loop preload="auto"></audio>
 <script>
   const spinner = document.querySelector('.spinner');
   const welcome = document.querySelector('audio');
+  const label = document.querySelector('.playback-label');
+  const embedded = window.self !== window.top;
+  document.documentElement.classList.toggle('embedded', embedded);
 
   function updateLabel() {
-    spinner.setAttribute('aria-label', welcome.paused ? 'Play welcome loop' : 'Pause welcome loop');
+    const text = welcome.paused ? 'Play welcome loop' : 'Pause welcome loop';
+    spinner.setAttribute('aria-label', text);
+    label.textContent = text;
   }
 
   for (const event of ['play', 'pause', 'ended']) {
@@ -111,6 +130,7 @@
   }
 
   updateLabel();
+  if (!embedded) welcome.play().catch(() => {});
 
   spinner.addEventListener('click', () => {
     if (welcome.paused) welcome.play().catch(() => {});

@@ -2,10 +2,12 @@
 title: Remember ZomboCom?
 format: markdown
 draft: false
+movedFrom: projects
 categories:
   - nostalgia
   - NPU inference
 cover: https://imgs.xkcd.com/comics/1999.png
+project: https://isaiahpettingill.github.io/zombo/
 ---
 
 Remember zombo.com? You could do anything on that website [until recently](https://www.webdesignmuseum.org/gallery/zombo-com-1999). I wanted my website to have the same charm, but I don't have a sexy, culturally ambiguous accent or a cool 90s synth pad, so I had to get creative.
@@ -52,4 +54,6 @@ uv run --no-project --python 3.13 --with vinospeak==1.1.0 \
   -o welcome-npu.mp3
 ```
 
-Visit my [ZomboClone](https://isaiahpettingill.github.io/zombo/) to hear the full clip.
+Play the welcome loop in the embedded ZomboClone below.
+
+{{< iframe "/zombo/index.html" "ZomboClone" >}}

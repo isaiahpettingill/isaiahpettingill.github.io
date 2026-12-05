@@ -1,3 +1,4 @@
+import { error, redirect } from '@sveltejs/kit';
 import MiniSearch from 'minisearch';
 import { load } from 'cheerio';
 import { searchOptions } from './search.js';
@@ -25,6 +26,26 @@ export function listEntries(collection) {
     const { meta } = parseEntry(source);
     return meta.draft ? [] : [{ slug: file.slice(prefix.length, -3), meta }];
   }).sort((a, b) => String(b.meta.date || '').localeCompare(String(a.meta.date || '')) || a.meta.title.localeCompare(b.meta.title));
+}
+
+const otherCollection = (collection) => collection === 'articles' ? 'projects' : 'articles';
+
+export function listEntryRoutes(collection) {
+  const slugs = new Set(listEntries(collection).map(({ slug }) => slug));
+  for (const { slug, meta } of listEntries(otherCollection(collection))) {
+    if (meta.movedFrom === collection) slugs.add(slug);
+  }
+  return [...slugs].map((slug) => ({ slug }));
+}
+
+export function loadEntryRoute(collection, slug) {
+  const entry = getEntry(collection, slug);
+  if (entry) return { entry };
+  const destination = otherCollection(collection);
+  if (listEntries(destination).some((item) => item.slug === slug && item.meta.movedFrom === collection)) {
+    redirect(308, `/${destination}/${slug}/`);
+  }
+  error(404, 'Content not found');
 }
 
 export function getCollection(collection) {

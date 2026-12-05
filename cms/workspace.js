@@ -1,7 +1,7 @@
 import { validateNavigation } from '../src/lib/content/navigation.js';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { link, lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { join, basename, dirname, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
@@ -91,28 +91,77 @@ export async function withWorkspace(task) {
   try { return await task(); } finally { release(); }
 }
 
-async function replaceFile(path, data) {
+async function replaceFile(path, data, { exclusive = false } = {}) {
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
     await writeFile(temporary, data, { flag: 'wx' });
-    await rename(temporary, path);
+    if (exclusive) await link(temporary, path);
+    else await rename(temporary, path);
   } finally {
     await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') throw error; });
   }
 }
 
-export async function saveEntry({ collection, slug, meta, markdown, quarto = '', revision = null }) {
-  const { markdownPath, htmlPath } = paths(collection, slug);
-  const source = serializeEntry(meta, markdown);
-  if (collection === 'pages' && pageSlugs.includes(slug) && meta.draft) throw new Error('Site pages cannot be drafts.');
+export async function saveEntry({ collection, slug, meta, markdown, quarto = '', revision = null, moveTo }) {
+  const original = paths(collection, slug);
+  if (moveTo && (!['articles', 'projects'].includes(collection) || moveTo !== (collection === 'articles' ? 'projects' : 'articles'))) {
+    throw new Error('Entries can only move between Articles and Projects.');
+  }
   const before = await readEntry(collection, slug);
   if ((before?.revision ?? null) !== revision) throw new Error('This entry changed on disk. Reopen it before saving.');
+  if (moveTo && !before) throw new Error('Save the entry before moving it.');
+  if (collection === 'pages' && pageSlugs.includes(slug) && meta.draft) throw new Error('Site pages cannot be drafts.');
   if (meta.format === 'quarto' && !/<(?:html|body|main)(?:\s|>)/i.test(quarto)) throw new Error('Choose a rendered Quarto HTML document.');
-  await mkdir(dirname(markdownPath), { recursive: true });
-  if (meta.format === 'quarto') await replaceFile(htmlPath, quarto);
-  await replaceFile(markdownPath, source);
-  if (meta.format !== 'quarto') await unlink(htmlPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
-  return readEntry(collection, slug);
+
+  const source = serializeEntry(moveTo ? { ...meta, movedFrom: collection } : meta, markdown);
+  if (moveTo) {
+    const destination = paths(moveTo, slug);
+    const html = meta.format === 'quarto' ? quarto : null;
+    await moveEntry(original, destination, source, html, moveTo, slug);
+  } else {
+    await mkdir(dirname(original.markdownPath), { recursive: true });
+    if (meta.format === 'quarto') await replaceFile(original.htmlPath, quarto);
+    await replaceFile(original.markdownPath, source);
+    if (meta.format !== 'quarto') await unlink(original.htmlPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+  }
+  return readEntry(moveTo || collection, slug);
+}
+
+async function exists(path) {
+  return lstat(path).then(() => true, (error) => {
+    if (error.code !== 'ENOENT') throw error;
+    return false;
+  });
+}
+
+async function moveEntry(original, destination, source, html, collection, slug) {
+  if (await exists(destination.markdownPath) || await exists(destination.htmlPath)) {
+    throw new Error(`An entry or Quarto file already exists at /${collection}/${slug}/.`);
+  }
+  await mkdir(dirname(destination.markdownPath), { recursive: true });
+  const backups = [];
+  const written = [];
+  try {
+    for (const path of [original.markdownPath, original.htmlPath]) {
+      if (path === original.htmlPath && !await exists(path)) continue;
+      const backup = path + '.' + randomUUID() + '.tmp';
+      await rename(path, backup);
+      backups.push([path, backup]);
+    }
+    if (html !== null) {
+      await replaceFile(destination.htmlPath, html, { exclusive: true });
+      written.push(destination.htmlPath);
+    }
+    await replaceFile(destination.markdownPath, source, { exclusive: true });
+    written.push(destination.markdownPath);
+  } catch (error) {
+    await Promise.all([
+      ...written.map((path) => unlink(path)),
+      ...backups.map(([path, backup]) => rename(backup, path))
+    ]);
+    throw error;
+  }
+  await Promise.all(backups.map(([, backup]) => unlink(backup)));
 }
 
 export async function addMedia(name, bytes) {

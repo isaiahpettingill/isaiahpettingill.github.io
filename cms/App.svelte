@@ -40,6 +40,8 @@
     label: meta.title
   })));
   let canEditBody = $derived(document.meta.format !== 'quarto');
+  let moveTarget = $derived(document.collection === 'articles' ? 'projects' : 'articles');
+  let moveLabel = $derived(moveTarget === 'projects' ? 'Projects' : 'Articles');
   let isPage = $derived(document.collection === 'pages');
   let isFixedPage = $derived(isPage && pageSlugs.includes(document.slug) && Boolean(document.revision));
   let isAbout = $derived(isPage && document.slug === 'about');
@@ -135,12 +137,12 @@
     });
   }
 
-  async function save() {
+  async function save(moveTo) {
     const meta = { ...document.meta };
     if (!isPage) meta.categories = [...new Set(categoryText.split(',').map((value) => value.trim()).filter(Boolean))];
     if (isAbout) meta.socials = socials.filter((social) => social.label || social.url);
     const slug = isPage ? document.slug.replace(/^\/+|\/+$/g, '') : document.slug;
-    const saved = await api('save', { ...document, slug, meta });
+    const saved = await api('save', { ...document, slug, meta, moveTo });
     await useEntry(saved);
     await loadWorkspace();
   }
@@ -415,6 +417,13 @@
       {/if}
       <div class="toolbar edit-tools">
         <button class="primary" disabled={writesLocked} onclick={() => action('Saving…', async () => { await save(); notice = 'Saved locally.'; })}>Save</button>
+        {#if !isPage && document.revision}
+          <button type="button" disabled={writesLocked} onclick={() => action('Moving entry…', async () => {
+            const destination = moveLabel;
+            await save(moveTarget);
+            notice = 'Moved to ' + destination + '.';
+          })}>Move to {moveLabel}</button>
+        {/if}
         {#if canEditBody}
           <div class="toolbar editor-mode" aria-label="Editor mode">
             <button type="button" aria-pressed={editorMode === 'visual'} onclick={() => changeMode('visual')}>Visual</button>

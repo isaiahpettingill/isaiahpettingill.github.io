@@ -1,10 +1,4 @@
-import { error } from '@sveltejs/kit';
-import { getEntry, listEntries } from '#lib/content/site.server.js';
+import { listEntryRoutes, loadEntryRoute } from '#lib/content/site.server.js';
 
-export const entries = () => listEntries('articles').map(({ slug }) => ({ slug }));
-
-export function load({ params }) {
-  const entry = getEntry('articles', params.slug);
-  if (!entry) error(404, 'Content not found');
-  return { entry };
-}
+export const entries = () => listEntryRoutes('articles');
+export const load = ({ params }) => loadEntryRoute('articles', params.slug);
