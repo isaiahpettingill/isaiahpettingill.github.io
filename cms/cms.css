@@ -6,7 +6,10 @@ button, .file-button { cursor: pointer; border: 1px solid var(--border); backgro
 button:hover, .file-button:hover { border-color: var(--primary); }
 button:disabled { opacity: .6; cursor: progress; }
 .primary { color: white; background: #125b73; border-color: #125b73; }
-.cms-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; background: white; border-bottom: 1px solid var(--border); }
+.cms-header-shell { position: sticky; top: 0; z-index: 5; }
+.cms-header-shell.viewport-shifted { min-height: var(--cms-header-height); }
+.cms-header-shell.viewport-shifted .cms-header { position: fixed; inset: 0 0 auto; transform: translateY(var(--cms-viewport-top)); }
+.cms-header { display: flex; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; background: white; border-bottom: 1px solid var(--border); }
 .cms-header h1 { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 650; }
 .toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .cms-layout { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); min-height: calc(100vh - 4rem); }

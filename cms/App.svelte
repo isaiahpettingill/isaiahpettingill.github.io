@@ -28,6 +28,7 @@
   let navigationRevision;
   let navigationDirty = $state(false);
   let showNavigation = $state(false);
+  let headerShell = $state();
   let drawer = $state();
   let drawerOpen = $state(false);
   const compactLayout = window.matchMedia('(max-width: 800px)');
@@ -311,6 +312,24 @@
       if (!matches) drawer?.close();
     };
     compactLayout.addEventListener('change', syncLayout);
+
+    const viewport = window.visualViewport;
+    const header = headerShell.firstElementChild;
+    function positionHeader() {
+      const shifted = compactLayout.matches && viewport
+        && (viewport.offsetTop > 0 || window.document.documentElement.clientHeight - viewport.height > 80);
+      if (shifted) {
+        headerShell.style.setProperty('--cms-header-height', header.getBoundingClientRect().height + 'px');
+        headerShell.style.setProperty('--cms-viewport-top', Math.max(0, viewport.offsetTop) + 'px');
+      }
+      headerShell.classList.toggle('viewport-shifted', Boolean(shifted));
+    }
+    const headerObserver = new ResizeObserver(positionHeader);
+    headerObserver.observe(header);
+    viewport?.addEventListener('resize', positionHeader);
+    viewport?.addEventListener('scroll', positionHeader);
+    compactLayout.addEventListener('change', positionHeader);
+
     editor = new EditorView({
       doc: document.markdown,
       extensions: [basicSetup, editable.of(EditorView.editable.of(true)), markdownLanguage({ codeLanguages: languages }), EditorView.lineWrapping,
@@ -330,12 +349,17 @@
       clearTimeout(previewTimer);
       previewRequest?.abort();
       compactLayout.removeEventListener('change', syncLayout);
+      compactLayout.removeEventListener('change', positionHeader);
+      viewport?.removeEventListener('resize', positionHeader);
+      viewport?.removeEventListener('scroll', positionHeader);
+      headerObserver.disconnect();
       editor.destroy();
     };
   });
 </script>
 
 <svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
+<div class="cms-header-shell" bind:this={headerShell}>
 <header class="cms-header">
   <button type="button" class="mobile-menu" aria-label="Open menu" aria-controls="cms-drawer" aria-expanded={drawerOpen}
     onclick={() => { drawer.showModal(); drawerOpen = true; }}><Menu size={20} aria-hidden="true" /></button>
@@ -348,6 +372,7 @@
     <button class="primary" disabled={Boolean(operation) || jobRunning} onclick={() => startJob('publish')}>Publish</button>
   </div>
 </header>
+</div>
 
 {#snippet workspaceNavigation()}
     <button class="create navigation-settings" class:active={showNavigation} onclick={openNavigation}>Site navigation</button>
