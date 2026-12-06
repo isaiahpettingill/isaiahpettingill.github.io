@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { lstat } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -9,6 +10,8 @@ import { renderContent } from '../src/lib/content/render.js';
 import { addMedia, listContent, mediaRoot, mediaTypes, readEntry, readNavigation, saveEntry, saveNavigation, status, withWorkspace } from './workspace.js';
 
 import { createJobs } from './jobs.js';
+
+const cmsHostname = hostname().toLowerCase();
 
 async function readBody(request, limit) {
   const chunks = [];
@@ -46,11 +49,11 @@ function cmsApi() {
         const { host, origin } = request.headers;
         const { localAddress, localPort } = request.socket;
         const address = localAddress?.includes(':') ? `[${localAddress}]` : localAddress;
-        const validHost = host === `${address}:${localPort}`
+        const validHost = host === `${address}:${localPort}` || host === `${cmsHostname}:${localPort}`
           || (['127.0.0.1', '::1'].includes(localAddress) && host === `localhost:${localPort}`);
         if (!validHost || request.headers['x-local-cms'] !== '1' || (origin && origin !== `http://${host}`)) {
           response.statusCode = 403;
-          response.end(JSON.stringify({ error: 'Open the CMS using localhost or the network IP address shown in the terminal.' }));
+          response.end(JSON.stringify({ error: 'Open the CMS using localhost, the CMS machine hostname, or its network IP address.' }));
           return;
         }
         const body = async () => JSON.parse(await readBody(request, 255 * 1024 * 1024));
@@ -92,5 +95,5 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   publicDir: '../static',
   plugins: [tailwind(), svelte({ configFile: false }), cmsApi()],
-  server: { host: '0.0.0.0', port: 4174, strictPort: true, cors: false }
+  server: { host: '0.0.0.0', port: 4174, strictPort: true, cors: false, allowedHosts: [cmsHostname] }
 });
