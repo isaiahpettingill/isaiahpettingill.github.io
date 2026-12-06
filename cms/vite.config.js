@@ -25,10 +25,8 @@ function cmsApi() {
   return {
     name: 'local-content-api',
     configureServer(server) {
-      if (server.config.server.host !== '127.0.0.1') throw new Error('The CMS must bind to 127.0.0.1.');
       const jobs = createJobs();
       server.middlewares.use(async (request, response, next) => {
-        const origin = `http://${request.headers.host}`;
         const url = new URL(request.url, 'http://127.0.0.1');
         if (request.method === 'GET' && /^\/media\/[a-z0-9-]+\.[a-z0-9]+$/.test(url.pathname)) {
           const filename = url.pathname.split('/').at(-1);
@@ -45,10 +43,14 @@ function cmsApi() {
         if (!url.pathname.startsWith('/api/')) return next();
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
         response.setHeader('Cache-Control', 'no-store');
-        if (request.headers['x-local-cms'] !== '1' || (request.headers.origin && request.headers.origin !== origin)
-          || !/^127\.0\.0\.1:\d+$/.test(request.headers.host || '')) {
+        const { host, origin } = request.headers;
+        const { localAddress, localPort } = request.socket;
+        const address = localAddress?.includes(':') ? `[${localAddress}]` : localAddress;
+        const validHost = host === `${address}:${localPort}`
+          || (['127.0.0.1', '::1'].includes(localAddress) && host === `localhost:${localPort}`);
+        if (!validHost || request.headers['x-local-cms'] !== '1' || (origin && origin !== `http://${host}`)) {
           response.statusCode = 403;
-          response.end(JSON.stringify({ error: 'Use the local CMS at 127.0.0.1.' }));
+          response.end(JSON.stringify({ error: 'Open the CMS using localhost or the network IP address shown in the terminal.' }));
           return;
         }
         const body = async () => JSON.parse(await readBody(request, 255 * 1024 * 1024));
@@ -90,5 +92,5 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   publicDir: '../static',
   plugins: [tailwind(), svelte({ configFile: false }), cmsApi()],
-  server: { host: '127.0.0.1', port: 4174, strictPort: true, cors: false }
+  server: { host: '0.0.0.0', port: 4174, strictPort: true, cors: false }
 });
