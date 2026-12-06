@@ -6,7 +6,7 @@ button, .file-button { cursor: pointer; border: 1px solid var(--border); backgro
 button:hover, .file-button:hover { border-color: var(--primary); }
 button:disabled { opacity: .6; cursor: progress; }
 .primary { color: white; background: #125b73; border-color: #125b73; }
-.cms-header { display: flex; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; background: white; border-bottom: 1px solid var(--border); }
+.cms-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; background: white; border-bottom: 1px solid var(--border); }
 .cms-header h1 { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 650; }
 .toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .cms-layout { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); min-height: calc(100vh - 4rem); }
@@ -107,7 +107,7 @@ summary { cursor: pointer; font-size: .85rem; }
 .mobile-menu, .mobile-save, .source-pane-controls { display: none; }
 
 @media (max-width: 800px) {
-  .cms-header { position: sticky; top: 0; z-index: 5; flex-wrap: nowrap; padding: .35rem .65rem; }
+  .cms-header { flex-wrap: nowrap; padding: .35rem .65rem; }
   .cms-header h1 { flex: 1; min-width: 0; font-size: clamp(.95rem, 4vw, 1.15rem); line-height: 1.15; }
   .cms-header .toolbar { flex-wrap: nowrap; gap: .3rem; }
   .cms-header button { padding-inline: .55rem; }
