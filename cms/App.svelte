@@ -30,7 +30,8 @@
   let showNavigation = $state(false);
   let drawer = $state();
   let drawerOpen = $state(false);
-  let settingsOpen = $state(false);
+  const compactLayout = window.matchMedia('(max-width: 800px)');
+  let entrySettingsOpen = $state(!compactLayout.matches);
   let sourcePane = $state('markdown');
   let job = $state(null);
   let jobConnection = $state('');
@@ -305,6 +306,11 @@
   }
 
   onMount(() => {
+    const syncLayout = ({ matches }) => {
+      entrySettingsOpen = !matches;
+      if (!matches) drawer?.close();
+    };
+    compactLayout.addEventListener('change', syncLayout);
     editor = new EditorView({
       doc: document.markdown,
       extensions: [basicSetup, editable.of(EditorView.editable.of(true)), markdownLanguage({ codeLanguages: languages }), EditorView.lineWrapping,
@@ -323,13 +329,13 @@
       clearTimeout(jobTimer);
       clearTimeout(previewTimer);
       previewRequest?.abort();
+      compactLayout.removeEventListener('change', syncLayout);
       editor.destroy();
     };
   });
 </script>
 
-<svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut}
-  onresize={() => { if (drawerOpen && !window.matchMedia('(max-width: 800px)').matches) drawer?.close(); }} />
+<svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
 <header class="cms-header">
   <button type="button" class="mobile-menu" aria-label="Open menu" aria-controls="cms-drawer" aria-expanded={drawerOpen}
     onclick={() => { drawer.showModal(); drawerOpen = true; }}><Menu size={20} aria-hidden="true" /></button>
@@ -396,12 +402,9 @@
         {writesLocked} {routes} save={() => action('Saving navigation…', saveNavigation)} />
     {/if}
     <fieldset hidden={showNavigation} disabled={Boolean(operation)} oninput={() => changed = true}>
-      <div class="entry-heading">
-        <label>Title<input bind:value={document.meta.title} oninput={titleChanged} /></label>
-        <button type="button" class="mobile-settings-toggle" aria-expanded={settingsOpen} aria-controls="entry-settings"
-          onclick={() => settingsOpen = !settingsOpen}>Entry settings</button>
-      </div>
-      <div id="entry-settings" class:settings-open={settingsOpen} class="entry-settings">
+      <label class="entry-title-field">Title<input bind:value={document.meta.title} oninput={titleChanged} /></label>
+      <details class="entry-settings" bind:open={entrySettingsOpen}>
+        <summary>Entry settings</summary>
         <div class="properties">
           {#if !isFixedPage}
             <label>{isPage ? 'Route' : 'Slug'}<input placeholder={isPage ? '/notes/setup/' : 'my-article'} bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
@@ -417,7 +420,7 @@
             </select>
           </label>
           {#if !isFixedPage}
-            <label class="check"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
+            <label class="check draft-toggle"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
           {/if}
         </div>
         <details class="metadata cover-image">
@@ -467,7 +470,7 @@
             <button onclick={() => socials = [...socials, { label: '', url: '' }]}>Add social link</button>
           </details>
         {/if}
-      </div>
+      </details>
       <div class="toolbar edit-tools">
         <button class="primary desktop-save" disabled={writesLocked} aria-keyshortcuts="Control+S Meta+S" onclick={saveLocally}>Save</button>
         {#if !isPage && document.revision}
