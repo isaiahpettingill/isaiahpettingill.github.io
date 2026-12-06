@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
+  import { Menu, X } from '@lucide/svelte';
   import { EditorView, basicSetup } from 'codemirror';
   import { Compartment } from '@codemirror/state';
   import RichEditor from './RichEditor.svelte';
@@ -27,7 +28,10 @@
   let navigationRevision;
   let navigationDirty = $state(false);
   let showNavigation = $state(false);
-  let mobileNavOpen = $state(false);
+  let drawer = $state();
+  let drawerOpen = $state(false);
+  let settingsOpen = $state(false);
+  let sourcePane = $state('markdown');
   let job = $state(null);
   let jobConnection = $state('');
   let jobTimer;
@@ -117,6 +121,7 @@
 
   async function useEntry(entry) {
     document = entry;
+    sourcePane = 'markdown';
     categoryText = (entry.meta.categories || []).join(', ');
     socials = entry.meta.socials || [];
     htmlFile = entry.quarto ? `${entry.slug}.html` : '';
@@ -133,7 +138,7 @@
     return action('Opening entry…', async () => {
       await useEntry(entry.slug ? await api(`entry?${new URLSearchParams({ collection: entry.collection, slug: entry.slug })}`) : entry);
       showNavigation = false;
-      mobileNavOpen = false;
+      drawer?.close();
     });
   }
 
@@ -174,6 +179,12 @@
     synchronizing = true;
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: document.markdown } });
     synchronizing = false;
+  }
+
+  async function selectSourcePane(pane) {
+    sourcePane = pane;
+    await tick();
+    if (pane === 'markdown') editor?.requestMeasure();
   }
 
   async function changeMode(mode) {
@@ -251,7 +262,7 @@
         navigationRevision = saved.revision;
       }
       showNavigation = true;
-      mobileNavOpen = false;
+      drawer?.close();
     });
   }
 
@@ -317,19 +328,22 @@
   });
 </script>
 
-<svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
+<svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut}
+  onresize={() => { if (drawerOpen && !window.matchMedia('(max-width: 800px)').matches) drawer?.close(); }} />
 <header class="cms-header">
+  <button type="button" class="mobile-menu" aria-label="Open menu" aria-controls="cms-drawer" aria-expanded={drawerOpen}
+    onclick={() => { drawer.showModal(); drawerOpen = true; }}><Menu size={20} aria-hidden="true" /></button>
   <h1>Portfolio CMS</h1>
   <div class="toolbar">
+    {#if !showNavigation}
+      <button class="mobile-save" disabled={Boolean(operation) || writesLocked} onclick={saveLocally}>Save</button>
+    {/if}
     <button disabled={Boolean(operation) || jobRunning} onclick={() => startJob('build')}>Build</button>
     <button class="primary" disabled={Boolean(operation) || jobRunning} onclick={() => startJob('publish')}>Publish</button>
   </div>
 </header>
 
-<div class="cms-layout">
-  <aside class="cms-nav">
-    <button class="mobile-workspace-toggle" aria-expanded={mobileNavOpen} onclick={() => mobileNavOpen = !mobileNavOpen}>Browse content and settings</button>
-    <div class:mobile-open={mobileNavOpen} class="cms-nav-content">
+{#snippet workspaceNavigation()}
     <button class="create navigation-settings" class:active={showNavigation} onclick={openNavigation}>Site navigation</button>
     {#each [['pages', 'Pages', 'New page'], ['articles', 'Articles', 'New article'], ['projects', 'Projects', 'New project']] as [collection, label, createLabel]}
       <h2>{label}</h2>
@@ -347,7 +361,23 @@
       <pre>{details}</pre>
       <label>Commit message<input bind:value={message} /></label>
     </details>
-    </div>
+{/snippet}
+
+<dialog id="cms-drawer" class="cms-drawer" aria-labelledby="cms-drawer-title" bind:this={drawer}
+  onclose={() => drawerOpen = false}
+  onpointerdown={(event) => {
+    if (event.target === drawer && event.clientX > drawer.getBoundingClientRect().right) drawer.close();
+  }}>
+  <div class="drawer-heading">
+    <h2 id="cms-drawer-title">Content and settings</h2>
+    <button type="button" aria-label="Close menu" onclick={() => drawer.close()}><X size={20} aria-hidden="true" /></button>
+  </div>
+  {@render workspaceNavigation()}
+</dialog>
+
+<div class="cms-layout">
+  <aside class="cms-nav" aria-label="Content and settings">
+    {@render workspaceNavigation()}
   </aside>
 
   <main class="workspace">
@@ -366,74 +396,80 @@
         {writesLocked} {routes} save={() => action('Saving navigation…', saveNavigation)} />
     {/if}
     <fieldset hidden={showNavigation} disabled={Boolean(operation)} oninput={() => changed = true}>
-      <div class="properties">
+      <div class="entry-heading">
         <label>Title<input bind:value={document.meta.title} oninput={titleChanged} /></label>
-        {#if !isFixedPage}
-          <label>{isPage ? 'Route' : 'Slug'}<input placeholder={isPage ? '/notes/setup/' : 'my-article'} bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
-        {/if}
+        <button type="button" class="mobile-settings-toggle" aria-expanded={settingsOpen} aria-controls="entry-settings"
+          onclick={() => settingsOpen = !settingsOpen}>Entry settings</button>
+      </div>
+      <div id="entry-settings" class:settings-open={settingsOpen} class="entry-settings">
+        <div class="properties">
+          {#if !isFixedPage}
+            <label>{isPage ? 'Route' : 'Slug'}<input placeholder={isPage ? '/notes/setup/' : 'my-article'} bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
+          {/if}
+          {#if !isPage}
+            <label>Categories<input placeholder="Graphics, Research" bind:value={categoryText} /></label>
+            <label>Publication date<input type="date" bind:value={document.meta.date} /></label>
+          {/if}
+          <label>Format
+            <select bind:value={document.meta.format} onchange={() => tick().then(queuePreview)}>
+              <option value="markdown">Markdown</option>
+              <option value="quarto">Rendered Quarto HTML</option>
+            </select>
+          </label>
+          {#if !isFixedPage}
+            <label class="check"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
+          {/if}
+        </div>
+        <details class="metadata cover-image">
+          <summary>Page cover</summary>
+          <div class="properties">
+            <label>Cover title (optional)<input placeholder={document.meta.title || 'Use page title'} bind:value={document.meta.coverTitle} /></label>
+            <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
+            <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
+            <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
+          </div>
+          {#if coverPreview}
+            <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
+          {/if}
+        </details>
         {#if !isPage}
-          <label>Categories<input placeholder="Graphics, Research" bind:value={categoryText} /></label>
-          <label>Publication date<input type="date" bind:value={document.meta.date} /></label>
+          <details class="metadata">
+            <summary>Article and project details</summary>
+            <div class="properties">
+              {#each Object.entries(fields) as [key, label]}
+                <label class:wide={key === 'overview' || key === 'credits'}>{label}
+                  {#if key === 'overview' || key === 'credits'}
+                    <textarea rows="2" bind:value={document.meta[key]}></textarea>
+                  {:else}
+                    <input placeholder={linkFields.includes(key) ? 'https://' : ''} bind:value={document.meta[key]} />
+                  {/if}
+                </label>
+              {/each}
+            </div>
+          </details>
         {/if}
-        <label>Format
-          <select bind:value={document.meta.format} onchange={() => tick().then(queuePreview)}>
-            <option value="markdown">Markdown</option>
-            <option value="quarto">Rendered Quarto HTML</option>
-          </select>
-        </label>
-        {#if !isFixedPage}
-          <label class="check"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
+        {#if isAbout}
+          <details class="metadata">
+            <summary>Profile and social links</summary>
+            <div class="properties">
+              {#each Object.entries(aboutFields) as [key, label]}
+                <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
+              {/each}
+              <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => uploadImage(event, 'photo')} /></label>
+              {#each socials as social, index}
+                <div class="social-row">
+                  <label>Social label<input bind:value={social.label} /></label>
+                  <label>Social URL<input bind:value={social.url} /></label>
+                  <button onclick={() => { socials = socials.filter((_, i) => i !== index); changed = true; }}>Remove</button>
+                </div>
+              {/each}
+            </div>
+            <button onclick={() => socials = [...socials, { label: '', url: '' }]}>Add social link</button>
+          </details>
         {/if}
       </div>
-      <fieldset class="metadata cover-image">
-        <legend>Page cover</legend>
-        <div class="properties">
-          <label>Cover title (optional)<input placeholder={document.meta.title || 'Use page title'} bind:value={document.meta.coverTitle} /></label>
-          <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
-          <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
-          <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
-        </div>
-        {#if coverPreview}
-          <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
-        {/if}
-      </fieldset>
-      {#if !isPage}
-        <details class="metadata">
-          <summary>Article and project details</summary>
-          <div class="properties">
-            {#each Object.entries(fields) as [key, label]}
-              <label class:wide={key === 'overview' || key === 'credits'}>{label}
-                {#if key === 'overview' || key === 'credits'}
-                  <textarea rows="2" bind:value={document.meta[key]}></textarea>
-                {:else}
-                  <input placeholder={linkFields.includes(key) ? 'https://' : ''} bind:value={document.meta[key]} />
-                {/if}
-              </label>
-            {/each}
-          </div>
-        </details>
-      {/if}
-      {#if isAbout}
-        <details class="metadata" open>
-          <summary>Profile and social links</summary>
-          <div class="properties">
-            {#each Object.entries(aboutFields) as [key, label]}
-              <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
-            {/each}
-            <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => uploadImage(event, 'photo')} /></label>
-            {#each socials as social, index}
-              <div class="social-row">
-                <label>Social label<input bind:value={social.label} /></label>
-                <label>Social URL<input bind:value={social.url} /></label>
-                <button onclick={() => { socials = socials.filter((_, i) => i !== index); changed = true; }}>Remove</button>
-              </div>
-            {/each}
-          </div>
-          <button onclick={() => socials = [...socials, { label: '', url: '' }]}>Add social link</button>
-        </details>
-      {/if}
       <div class="toolbar edit-tools">
-        <button class="primary" disabled={writesLocked} aria-keyshortcuts="Control+S Meta+S" onclick={saveLocally}>Save</button>
+        <button class="primary desktop-save" disabled={writesLocked} aria-keyshortcuts="Control+S Meta+S" onclick={saveLocally}>Save</button>
         {#if !isPage && document.revision}
           <button type="button" disabled={writesLocked} onclick={() => action('Moving entry…', async () => {
             const destination = moveLabel;
@@ -455,12 +491,18 @@
         <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
           onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} />
       </div>
+      {#if canEditBody && editorMode === 'source'}
+        <div class="toolbar source-pane-controls" aria-label="Markdown editor view">
+          <button type="button" aria-pressed={sourcePane === 'markdown'} onclick={() => selectSourcePane('markdown')}>Markdown</button>
+          <button type="button" aria-pressed={sourcePane === 'preview'} onclick={() => selectSourcePane('preview')}>Preview</button>
+        </div>
+      {/if}
       <div class="editor-layout" hidden={canEditBody && editorMode !== 'source'} class:single={!canEditBody}>
-        <section hidden={!canEditBody}>
+        <section class:mobile-pane-hidden={sourcePane !== 'markdown'} hidden={!canEditBody}>
           <h2>Markdown</h2>
           <div class="editor" bind:this={editorHost}></div>
         </section>
-        <section class="preview">
+        <section class="preview" class:mobile-pane-hidden={canEditBody && sourcePane !== 'preview'}>
           <h2>Preview</h2>
           <div class="preview-body">
             <h3>{document.meta.coverTitle?.trim() || document.meta.title || 'Untitled'}</h3>

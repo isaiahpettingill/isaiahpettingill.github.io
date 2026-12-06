@@ -11,10 +11,10 @@ button:disabled { opacity: .6; cursor: progress; }
 .toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .cms-layout { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); min-height: calc(100vh - 4rem); }
 .cms-nav { padding: 1.25rem; border-right: 1px solid var(--border); background: white; }
-.cms-nav h2 { font-size: .85rem; font-weight: 650; margin-bottom: .4rem; }
-.cms-nav ul, .git-status { margin-bottom: 1.25rem; }
-.cms-nav li button, .create { width: 100%; text-align: left; margin-bottom: .2rem; overflow-wrap: anywhere; }
-.cms-nav .active { color: var(--primary); background: var(--muted); }
+:is(.cms-nav, .cms-drawer) h2 { font-size: .85rem; font-weight: 650; margin-bottom: .4rem; }
+:is(.cms-nav, .cms-drawer) ul, .git-status { margin-bottom: 1.25rem; }
+:is(.cms-nav, .cms-drawer) li button, .create { width: 100%; text-align: left; margin-bottom: .2rem; overflow-wrap: anywhere; }
+:is(.cms-nav, .cms-drawer) .active { color: var(--primary); background: var(--muted); }
 .git-status pre { font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .7rem; }
 .workspace { padding: 1.2rem; min-width: 0; }
 .status { min-height: 1.7rem; font-size: .85rem; overflow-wrap: anywhere; }
@@ -28,8 +28,6 @@ label.check { display: flex; align-items: center; flex-direction: row; min-heigh
 .metadata { margin-top: .8rem; border: 1px solid var(--border); background: white; padding: .65rem; }
 summary { cursor: pointer; font-size: .85rem; }
 .metadata .properties, .metadata button { margin-top: .65rem; }
-.cover-image legend { padding-inline: .25rem; font-size: .8rem; font-weight: 600; }
-.cover-image .properties { margin-top: 0; }
 .cover-preview { width: min(100%, 14rem); aspect-ratio: 16 / 9; object-fit: cover; margin-top: .65rem; background: var(--muted); }
 .edit-tools { margin-block: .85rem; }
 .file-button { position: relative; display: inline-block; overflow: hidden; }
@@ -45,7 +43,6 @@ summary { cursor: pointer; font-size: .85rem; }
 .error { color: #9b2638; font-size: .85rem; }
 @media (max-width: 800px) {
   .cms-layout, .editor-layout { grid-template-columns: minmax(0, 1fr); }
-  .cms-nav { border-right: 0; border-bottom: 1px solid var(--border); }
 }
 .job-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; border: 1px solid var(--border); background: white; padding: .65rem .8rem; margin-bottom: .55rem; font-size: .85rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .job-status.failed { color: #9b2638; }
@@ -60,12 +57,7 @@ summary { cursor: pointer; font-size: .85rem; }
 .navigation-links { display: grid; gap: .6rem; }
 .navigation-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: end; gap: .5rem; border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
 .navigation-column > label { max-width: 24rem; }
-.mobile-workspace-toggle { display: none; }
 @media (max-width: 800px) {
-  .cms-nav { padding: .6rem .8rem; }
-  .mobile-workspace-toggle { display: block; min-height: 2.75rem; width: 100%; }
-  .cms-nav-content { display: none; padding-top: .75rem; }
-  .cms-nav-content.mobile-open { display: block; }
   .cms-header { padding: .65rem .8rem; gap: .6rem; flex-wrap: wrap; }
   .workspace { padding: .8rem; }
   .workspace :is(button, .file-button), .cms-header button, .cms-nav-content button { min-height: 2.75rem; }
@@ -107,6 +99,60 @@ summary { cursor: pointer; font-size: .85rem; }
 .rich-source-block code { font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   .rich-content .tiptap { min-height: 16rem; }
-  .rich-insert-items { position: static; box-shadow: none; width: auto; }
 }
 .rich-code-language { padding: .5rem .65rem; border-bottom: 1px solid var(--border); grid-template-columns: auto minmax(0, 12rem); align-items: center; }
+.entry-heading { display: flex; align-items: end; gap: .55rem; margin-bottom: .8rem; }
+.entry-heading > label { flex: 1; min-width: 0; }
+.mobile-menu, .mobile-save, .mobile-settings-toggle, .source-pane-controls { display: none; }
+
+@media (max-width: 800px) {
+  .cms-header { position: sticky; top: 0; z-index: 5; flex-wrap: nowrap; padding: .35rem .65rem; }
+  .cms-header h1 { flex: 1; min-width: 0; font-size: clamp(.95rem, 4vw, 1.15rem); line-height: 1.15; }
+  .cms-header .toolbar { flex-wrap: nowrap; gap: .3rem; }
+  .cms-header button { padding-inline: .55rem; }
+  .cms-nav { display: none; }
+  .cms-header .mobile-menu { display: grid; place-items: center; width: 2.75rem; flex: none; padding: 0; }
+  body:has(.cms-drawer[open]) { overflow: hidden; }
+  .mobile-save, .mobile-settings-toggle { display: inline-block; }
+  .desktop-save, .entry-settings:not(.settings-open), .editor-layout .mobile-pane-hidden { display: none; }
+  .source-pane-controls { display: flex; margin-bottom: .5rem; }
+  .source-pane-controls button { flex: 1; }
+  .source-pane-controls button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: var(--muted); }
+  .editor .cm-editor, .rich-content .tiptap { font-size: 1rem; }
+  .editor .cm-editor { max-height: 60dvh; }
+  .rich-toolbar { position: relative; gap: .35rem; padding: .45rem; }
+  .rich-toolbar .rich-tool { flex: none; min-height: 2.75rem; width: 2.75rem; }
+  .rich-inserts { position: static; }
+  .rich-insert-items {
+    position: absolute;
+    inset-inline: .45rem;
+    width: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 48dvh;
+    overflow: auto;
+    box-shadow: 0 6px 20px #0002;
+  }
+  .rich-insert-items :is(button, label) { padding-inline: .4rem; }
+  .rich-insert-items svg { flex-shrink: 0; }
+}
+
+.cms-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(21rem, 88vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 1rem 1rem;
+  background: white;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cms-drawer::backdrop { background: #15253580; }
+.cms-drawer button { min-height: 2.75rem; }
+.drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; position: sticky; top: 0; background: white; padding-block: .65rem; z-index: 1; }
+.drawer-heading h2 { margin: 0; font-size: 1rem; }
+.drawer-heading button { display: grid; place-items: center; width: 2.75rem; padding: 0; }
+.workspace :is(pre, pre code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace .article-content table { table-layout: fixed; width: 100%; }
+.workspace .article-content :is(th, td) { overflow-wrap: anywhere; }

@@ -269,9 +269,9 @@
     {#each formats as [label, Icon, mark, change, attrs]}
       <button type="button" class="rich-tool" aria-label={label} title={label} aria-pressed={active(mark, attrs)} onclick={() => change(editor.chain().focus()).run()}><Icon size={18} aria-hidden="true" /></button>
     {/each}
-    <button type="button" class="rich-tool" aria-label={active('link') ? 'Edit link' : 'Insert link'} title="Insert or edit link" aria-keyshortcuts="Control+K Meta+K" onclick={() => choose('link')}><Link2 size={18} aria-hidden="true" /></button>
     <button type="button" class="rich-tool" aria-label="Undo" title="Undo" onclick={() => editor.chain().focus().undo().run()}><Undo2 size={18} aria-hidden="true" /></button>
     <button type="button" class="rich-tool" aria-label="Redo" title="Redo" onclick={() => editor.chain().focus().redo().run()}><Redo2 size={18} aria-hidden="true" /></button>
+    <button type="button" class="rich-tool" aria-label={active('link') ? 'Edit link' : 'Insert link'} title="Insert or edit link" aria-keyshortcuts="Control+K Meta+K" onclick={() => choose('link')}><Link2 size={18} aria-hidden="true" /></button>
     <details class="rich-inserts" bind:this={menu}>
       <summary class="rich-tool" aria-label="Insert" title="Insert"><Plus size={18} aria-hidden="true" /></summary>
       <div class="rich-insert-items">
