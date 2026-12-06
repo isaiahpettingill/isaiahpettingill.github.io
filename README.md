@@ -8,6 +8,7 @@ Use Node.js 24, Git, and the GitHub CLI. Authenticate with `gh auth login` for d
 
 ```sh
 npm ci
+npx playwright install chromium --only-shell
 npm run cms
 ```
 
@@ -15,6 +16,14 @@ Open [the local editor](http://127.0.0.1:4174). To edit from another device on y
 
 
 Markdown opens in the visual editor. Switch to **Markdown + preview** to edit the source and see the site renderer. The visual editor's **Insert** menu has uploads, URLs, embeds, tables, and **Paste HTML**. Paste formatted content or literal HTML into the editor, or paste or drop image, audio, and video files to upload them. Use **Keep as an HTML block in Markdown** in the HTML dialog when you want to keep the snippet's structure.
+
+Use a fenced `mermaid` code block to embed a diagram. The CMS Markdown preview and the static build render it as an inline SVG image, so the public site doesn't need a Mermaid script. Use `accTitle` and optionally `accDescr` for accessible labels.
+
+```mermaid
+flowchart LR
+  accTitle: Publishing workflow
+  Write --> Preview --> Publish
+```
 
 Click a link in the visual editor to edit its text or URL, or choose **Open link** to follow it in a new tab. Ctrl/Cmd-click opens it directly, and Ctrl/Cmd+K inserts a link or edits the one at the cursor. Site-relative URLs open on the published site.
 

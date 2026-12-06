@@ -40,7 +40,7 @@
   let loaded;
 
   const lowlight = createLowlight({ ...common, r, julia });
-  const codeLanguages = lowlight.listLanguages().sort();
+  const codeLanguages = [...lowlight.listLanguages(), 'mermaid'].sort();
 
   const formats = [
     ['Bold', Bold, 'bold', (chain) => chain.toggleBold()],

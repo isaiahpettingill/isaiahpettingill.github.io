@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseEntry } from '../src/lib/content/model.js';
-import { renderContent } from '../src/lib/content/render.js';
+import { renderContentWithDiagrams } from '../src/lib/content/mermaid.server.js';
 import { addMedia, build, listContent, publish, readEntry, saveEntry, status } from './workspace.js';
 
 const [command, collection, slug, file, artifact] = process.argv.slice(2);
@@ -13,7 +13,7 @@ try {
     case 'render': {
       const entry = await readEntry(collection, slug);
       if (!entry) throw new Error('Entry not found.');
-      result = renderContent(entry);
+      result = await renderContentWithDiagrams(entry);
       break;
     }
     case 'put': {

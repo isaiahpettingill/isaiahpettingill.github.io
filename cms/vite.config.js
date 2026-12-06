@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import tailwind from '@tailwindcss/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { renderContent } from '../src/lib/content/render.js';
+import { renderContentWithDiagrams } from '../src/lib/content/mermaid.server.js';
 import { addMedia, listContent, mediaRoot, mediaTypes, readEntry, readNavigation, saveEntry, saveNavigation, status, withWorkspace } from './workspace.js';
 
 import { createJobs } from './jobs.js';
@@ -63,7 +63,7 @@ function cmsApi() {
             case 'GET /api/entries': result = await listContent(); break;
             case 'GET /api/entry': result = await readEntry(url.searchParams.get('collection'), url.searchParams.get('slug')); break;
             case 'GET /api/status': result = await status(); break;
-            case 'POST /api/preview': result = { html: renderContent(await body()) }; break;
+            case 'POST /api/preview': result = { html: await renderContentWithDiagrams(await body()) }; break;
             case 'POST /api/save': result = await withWorkspace(async () => saveEntry(await body())); break;
             case 'POST /api/media': result = await withWorkspace(async () => addMedia(url.searchParams.get('name'), await readBody(request, 90 * 1024 * 1024))); break;
             case 'GET /api/navigation': result = await readNavigation(); break;

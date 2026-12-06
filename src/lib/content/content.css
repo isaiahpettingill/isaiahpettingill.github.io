@@ -53,6 +53,14 @@
 .article-content pre, .article-content .katex-display { overflow: auto; }
 .article-content :is(img, video, audio) { max-width: 100%; }
 .article-content figcaption { font-size: .875rem; color: var(--muted-foreground); }
+.article-content .mermaid-diagram {
+  display: grid;
+  justify-items: center;
+  padding: clamp(.65rem, 2vw, 1.25rem);
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+.article-content .mermaid-diagram img { display: block; height: auto; }
 .article-content .table-scroll { overflow-x: auto; }
 .article-content :is(th, td) { padding: .45rem .75rem; border: 1px solid var(--border); }
 .article-content th { background: var(--muted); text-align: left; }

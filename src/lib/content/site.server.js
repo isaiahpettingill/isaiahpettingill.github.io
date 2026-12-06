@@ -4,11 +4,12 @@ import { load } from 'cheerio';
 import { searchOptions } from './search.js';
 import { parseEntry } from './model.js';
 import { renderContent } from './render.js';
+import { renderContentWithDiagrams } from './mermaid.server.js';
 
 const documents = import.meta.glob('/content/*/**/*.md', { eager: true, query: '?raw', import: 'default' });
 const quartoFiles = import.meta.glob('/content/*/**/*.html', { eager: true, query: '?raw', import: 'default' });
 
-export function getEntry(collection, slug, { includeDraft = false } = {}) {
+function readSource(collection, slug, { includeDraft = false } = {}) {
   const base = `/content/${collection}/${slug}`;
   const source = documents[`${base}.md`];
   if (!source) return null;
@@ -16,7 +17,13 @@ export function getEntry(collection, slug, { includeDraft = false } = {}) {
   if (entry.meta.draft && !includeDraft) return null;
   const quarto = entry.meta.format === 'quarto' ? quartoFiles[`${base}.html`] : '';
   if (entry.meta.format === 'quarto' && !quarto) throw new Error(`Missing Quarto HTML for ${collection}/${slug}.`);
-  return { slug, meta: entry.meta, html: renderContent({ ...entry, quarto }) };
+  return { ...entry, quarto };
+}
+
+export async function getEntry(collection, slug, options) {
+  const source = readSource(collection, slug, options);
+  if (!source) return null;
+  return { slug, meta: source.meta, html: await renderContentWithDiagrams(source) };
 }
 
 export function listEntries(collection) {
@@ -38,8 +45,8 @@ export function listEntryRoutes(collection) {
   return [...slugs].map((slug) => ({ slug }));
 }
 
-export function loadEntryRoute(collection, slug) {
-  const entry = getEntry(collection, slug);
+export async function loadEntryRoute(collection, slug) {
+  const entry = await getEntry(collection, slug);
   if (entry) return { entry };
   const destination = otherCollection(collection);
   if (listEntries(destination).some((item) => item.slug === slug && item.meta.movedFrom === collection)) {
@@ -57,14 +64,14 @@ export function getCollection(collection) {
     coverTitle: meta.coverTitle || '',
     overview: meta.overview || '',
     categories: (meta.categories || []).join(' '),
-    body: searchText(getEntry(collection, slug).html)
+    body: searchText(renderContent(readSource(collection, slug)))
   })));
   return { entries, searchIndex: JSON.stringify(index) };
 }
 
 function searchText(html) {
   const $ = load(html);
-  $('a.embed-fullscreen').remove();
+  $('a.embed-fullscreen, pre:has(> code.language-mermaid)').remove();
   $('address, aside, blockquote, dd, div, dt, figcaption, h1, h2, h3, h4, h5, h6, li, p, pre, th, td').append(' ');
   return $('body').text().replace(/\s+/g, ' ').trim();
 }

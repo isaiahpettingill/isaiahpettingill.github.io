@@ -6,9 +6,9 @@ export const entries = () => listEntries('pages')
   .filter(({ slug }) => isCustomPage(slug))
   .map(({ slug }) => ({ path: slug }));
 
-export function load({ params }) {
+export async function load({ params }) {
   const slug = params.path.replace(/\/$/, '');
-  const entry = isCustomPage(slug) && getEntry('pages', slug);
+  const entry = isCustomPage(slug) && await getEntry('pages', slug);
   if (!entry) error(404, 'Page not found');
   return { entry };
 }
