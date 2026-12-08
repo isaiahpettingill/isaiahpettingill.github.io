@@ -1,7 +1,7 @@
 ---
 title: Family History with System One Models
 format: markdown
-draft: false
+draft: true
 categories: []
 github: https://github.com/isaiahpettingill/LegacyFamilyTreeReaderScripts
 date: 2026-12-07
@@ -45,8 +45,10 @@ My dataset went from 27,806 Legacy person records to 27,574 proposed person prof
 | Research queues  | Raw Legacy records                                                  | 2,689 obituary hints and 6,986 people queued for FamilySearch review    |
 
 
-The relationship pass also mapped \~6,000 households, found 7\~1,100 recorded links between the outside groups and the main tree, and proposed two new identity attachments.
-
 The DuckDB warehouse holds 19 analytics tables with the transformed data.
 
-I'm looking forward to comparing this with our ancestry GEDCOM export and FamilySearch data. I'll keep you all posted.
+### Bottom Line
+
+This has saved me tons of manual labelling work. Some lower confidence decisions will require review and I'm going to have to tune the flow to decide which facts are best supported by sources, but this is going to be a big deal for Family History as a practice. Using cheap, fast decision models to flag research issues, make quick judgements that are easy for a machine or a human but take a long time in traditional UIs and apps is going to accelerate this work significantly.
+
+I'm looking forward to comparing this with our ancestry GEDCOM export and FamilySearch data. I'll keep you all posted on how that goes.
