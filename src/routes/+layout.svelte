@@ -1,6 +1,6 @@
 <script>
   import { page } from '$app/state';
-  import { resolve } from '$app/paths';
+  import { asset, resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Egg } from '@lucide/svelte';
   import { siGithub } from 'simple-icons';
@@ -42,7 +42,10 @@
 <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:p-3">Skip to content</a>
 <header class="shrink-0 border-b border-border">
   <div class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
-    <a class="font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>Isaiah Pettingill</a>
+    <a class="inline-flex items-center gap-2 font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>
+      <img src={asset('/favicon.png')} alt="" width="28" height="28" class="shrink-0 rounded-sm" />
+      Isaiah Pettingill
+    </a>
     <nav aria-label="Main" class="desktop-navigation flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
       {@render headerLinks()}
     </nav>
