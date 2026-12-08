@@ -1,5 +1,8 @@
 <script>
   import { onMount, tick } from 'svelte';
+  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { clearWorkspace, readWorkspace, writeWorkspace } from './drafts.js';
   import { Menu, X } from '@lucide/svelte';
   import { EditorView, basicSetup } from 'codemirror';
   import { Compartment } from '@codemirror/state';
@@ -12,6 +15,13 @@
   const newDocument = (collection = 'articles') => ({
     collection, slug: '', meta: { title: '', format: 'markdown', draft: true }, markdown: '', quarto: '', revision: null
   });
+  const lastRouteKey = 'portfolio-cms:last-route';
+  const defaultRoute = '/new/articles';
+  const entryUrl = ({ collection, slug }) => '/' + collection + '/' + slug.split('/').map(encodeURIComponent).join('/');
+  let activeRoute = $state(null);
+  let routeReady = false;
+  let allowedNavigation;
+  let storageError = $state('');
   let entries = $state([]);
   let document = $state(newDocument());
   let categoryText = $state('');
@@ -57,7 +67,7 @@
     if (!slug || (isPage && slug === 'home')) return '/';
     return isPage ? `/${slug}/` : `/${document.collection}/${slug}/`;
   });
-  let slugEdited = false;
+  let slugEdited = $state(false);
   let editor;
   let richEditor = $state();
   let editorMode = $state('visual');
@@ -123,7 +133,6 @@
 
   async function useEntry(entry) {
     document = entry;
-    sourcePane = 'markdown';
     categoryText = (entry.meta.categories || []).join(', ');
     socials = entry.meta.socials || [];
     htmlFile = entry.quarto ? `${entry.slug}.html` : '';
@@ -135,14 +144,98 @@
     queuePreview();
   }
 
-  function changeEntry(entry) {
-    if (changed && !window.confirm('Discard unsaved changes to this entry?')) return;
-    return action('Opening entry…', async () => {
-      await useEntry(entry.slug ? await api(`entry?${new URLSearchParams({ collection: entry.collection, slug: entry.slug })}`) : entry);
-      showNavigation = false;
-      drawer?.close();
+  function snapshot() {
+    const view = { editorMode, sourcePane, entrySettingsOpen };
+    if (showNavigation) return navigationDirty
+      ? { ...view, navigation: $state.snapshot(navigation), navigationRevision }
+      : view;
+    return changed
+      ? { ...view, entry: $state.snapshot(document), categoryText, socials: $state.snapshot(socials), htmlFile, slugEdited }
+      : view;
+  }
+
+  $effect(() => {
+    if (!activeRoute) return;
+    writeWorkspace(activeRoute, snapshot()).catch(() => {
+      storageError = 'This browser could not keep a local draft. Save before leaving.';
+    });
+  });
+
+  async function forgetWorkspace(path) {
+    try {
+      await clearWorkspace(path);
+    } catch {
+      storageError = 'This browser could not clear the local draft.';
+    }
+  }
+
+  async function restoreRoute({ reset = false } = {}) {
+    const path = page.url.pathname;
+    if (!reset && activeRoute === path) return;
+    activeRoute = null;
+    const route = page.data.cmsRoute;
+    let stored;
+    if (!reset) {
+      try {
+        stored = await readWorkspace(path);
+      } catch {
+        storageError = 'This browser could not read local drafts.';
+      }
+    }
+    showNavigation = route?.kind === 'navigation';
+    navigationDirty = false;
+    changed = false;
+    editorMode = stored?.editorMode ?? 'visual';
+    sourcePane = stored?.sourcePane ?? 'markdown';
+    entrySettingsOpen = stored?.entrySettingsOpen ?? !compactLayout.matches;
+
+    if (showNavigation) {
+      const settings = stored?.navigation
+        ? { navigation: stored.navigation, revision: stored.navigationRevision }
+        : await api('navigation');
+      navigation = settings.navigation;
+      navigationRevision = settings.revision;
+      navigationDirty = Boolean(stored?.navigation);
+    } else {
+      const collection = route?.collection ?? 'articles';
+      let entry = stored?.entry;
+      if (!entry && route?.kind === 'entry') {
+        entry = await api(`entry?${new URLSearchParams({ collection, slug: route.slug })}`);
+      }
+      await useEntry(entry ?? newDocument(collection));
+      if (stored?.entry) {
+        ({ categoryText, socials, htmlFile, slugEdited } = stored);
+        changed = true;
+        notice = 'Unsaved work restored.';
+      } else if (!entry && route?.kind === 'entry') {
+        if (reset) await forgetWorkspace(path);
+        notice = 'This entry no longer exists. Choose another entry from the menu.';
+        return;
+      }
+    }
+
+    if (reset) await forgetWorkspace(path);
+    activeRoute = path;
+    try { localStorage.setItem(lastRouteKey, path); } catch { /* Direct bookmarks still work. */ }
+    drawer?.close();
+  }
+
+  function resetWorkspace() {
+    if (!window.confirm('Discard unsaved changes and reset this view?')) return;
+    return action('Resetting…', async () => {
+      await restoreRoute({ reset: true });
+      notice = 'Local changes reset.';
     });
   }
+
+  beforeNavigate(({ cancel, to, willUnload }) => {
+    if (!willUnload && operation && to && ![activeRoute, allowedNavigation].includes(to.url.pathname)) cancel();
+    if (willUnload && storageError && (changed || navigationDirty)) cancel();
+  });
+
+  afterNavigate(() => {
+    if (routeReady && activeRoute !== page.url.pathname) action('Opening…', restoreRoute);
+  });
 
   async function save(moveTo) {
     const meta = { ...document.meta };
@@ -150,7 +243,19 @@
     if (isAbout) meta.socials = socials.filter((social) => social.label || social.url);
     const slug = isPage ? document.slug.replace(/^\/+|\/+$/g, '') : document.slug;
     const saved = await api('save', { ...document, slug, meta, moveTo });
+    const previous = activeRoute;
+    const path = entryUrl(saved);
+    if (previous !== path) {
+      activeRoute = null;
+      if (previous) await forgetWorkspace(previous);
+    }
     await useEntry(saved);
+    activeRoute = path;
+    if (previous !== path) {
+      // Save replaces a new-entry or moved-entry URL with its canonical location.
+      try { localStorage.setItem(lastRouteKey, path); } catch { /* Direct bookmarks still work. */ }
+      await goto(path, { replaceState: true, reset: false });
+    }
     await loadWorkspace();
   }
 
@@ -256,18 +361,6 @@
     });
   }
 
-  async function openNavigation() {
-    return action('Opening navigation…', async () => {
-      if (!navigation) {
-        const saved = await api('navigation');
-        navigation = saved.navigation;
-        navigationRevision = saved.revision;
-      }
-      showNavigation = true;
-      drawer?.close();
-    });
-  }
-
   async function saveNavigation() {
     const saved = await api('navigation', { navigation, revision: navigationRevision });
     navigation = saved.navigation;
@@ -303,7 +396,7 @@
   }
 
   function warnUnsaved(event) {
-    if (changed || navigationDirty) event.preventDefault();
+    if (storageError && (changed || navigationDirty)) event.preventDefault();
   }
 
   onMount(() => {
@@ -340,7 +433,19 @@
         })],
       parent: editorHost
     });
-    action('Loading workspace…', loadWorkspace);
+    async function initialize() {
+      await loadWorkspace();
+      if (page.url.pathname === '/') {
+        let last;
+        try { last = localStorage.getItem(lastRouteKey); } catch { /* Use the default route. */ }
+        const target = last && /^\/(?:navigation$|(?:new|articles|projects|pages)\/)/.test(last) ? last : defaultRoute;
+        allowedNavigation = target;
+        try { await goto(target, { replaceState: true }); } finally { allowedNavigation = undefined; }
+      }
+      routeReady = true;
+      await restoreRoute();
+    }
+    action('Loading workspace…', initialize);
     queuePreview();
     pollJob();
     return () => {
@@ -375,15 +480,15 @@
 </div>
 
 {#snippet workspaceNavigation()}
-    <button class="create navigation-settings" class:active={showNavigation} onclick={openNavigation}>Site navigation</button>
+    <a class="create navigation-settings" href="/navigation" aria-current={showNavigation ? 'page' : undefined} class:active={showNavigation}>Site navigation</a>
     {#each [['pages', 'Pages', 'New page'], ['articles', 'Articles', 'New article'], ['projects', 'Projects', 'New project']] as [collection, label, createLabel]}
       <h2>{label}</h2>
-      {#if createLabel}<button class="create" onclick={() => changeEntry(newDocument(collection))}>{createLabel} +</button>{/if}
+      {#if createLabel}<a class="create" href={'/new/' + collection}>{createLabel} +</a>{/if}
       <ul>
         {#each entries.filter((entry) => entry.collection === collection) as entry (entry.slug)}
-          <li><button class:active={document.slug === entry.slug && document.collection === collection} onclick={() => changeEntry(entry)}>
+          <li><a href={entryUrl(entry)} class:active={activeRoute === entryUrl(entry)} aria-current={activeRoute === entryUrl(entry) ? 'page' : undefined}>
             {entry.collection === 'pages' && entry.slug === 'home' ? 'Home / landing' : entry.meta.title}{entry.meta.draft ? ' (draft)' : ''}
-          </button></li>
+          </a></li>
         {/each}
       </ul>
     {/each}
@@ -421,7 +526,12 @@
         {#if writesLocked}<small>Keep editing. Saving and uploads resume after the local build and Git steps.</small>{/if}
       </div>
     {/if}
-    <div class="status" aria-live="polite">{operation || notice || ((changed || navigationDirty) ? 'Unsaved changes' : '')}</div>
+    <div class="workspace-status">
+      <div class="status" aria-live="polite">{operation || notice || storageError || ((changed || navigationDirty) ? 'Unsaved changes' : '')}</div>
+      {#if changed || navigationDirty}
+        <button type="button" disabled={Boolean(operation)} onclick={resetWorkspace}>Reset unsaved changes</button>
+      {/if}
+    </div>
     {#if showNavigation && navigation}
       <NavigationEditor bind:navigation bind:dirty={navigationDirty} disabled={Boolean(operation)}
         {writesLocked} {routes} save={() => action('Saving navigation…', saveNavigation)} />

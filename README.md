@@ -15,6 +15,8 @@ npm run cms
 Open [the local editor](http://127.0.0.1:4174). To edit from another device on your network, open the **Network** URL printed by Vite. The CMS has no sign-in, so run it on a trusted network. **Home / landing** edits the page at `/`. Use **New page** for a custom route such as `/notes/setup/`. Use **Site navigation** to arrange header links and footer columns. Pages need a published route before linking to them from the public navigation.
 
 
+Each entry has a bookmarkable CMS URL. The CMS remembers your last view and keeps unsaved edits in the current browser. Use **Reset unsaved changes** to discard the local draft for the open view.
+
 Markdown opens in the visual editor. Switch to **Markdown + preview** to edit the source and see the site renderer. The visual editor's **Insert** menu has uploads, URLs, embeds, tables, and **Paste HTML**. Paste formatted content or literal HTML into the editor, or paste or drop image, audio, and video files to upload them. Use **Keep as an HTML block in Markdown** in the HTML dialog when you want to keep the snippet's structure.
 
 Use a fenced `mermaid` code block to embed a diagram. The CMS Markdown preview and the static build render it as an inline SVG image, so the public site doesn't need a Mermaid script. Use `accTitle` and optionally `accDescr` for accessible labels.

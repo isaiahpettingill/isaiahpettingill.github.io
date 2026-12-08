@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import tailwind from '@tailwindcss/vite';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { sveltekit } from '@sveltejs/kit/vite';
 import { renderContentWithDiagrams } from '../src/lib/content/mermaid.server.js';
 import { addMedia, listContent, mediaRoot, mediaTypes, readEntry, readNavigation, saveEntry, saveNavigation, status, withWorkspace } from './workspace.js';
 
@@ -93,7 +93,6 @@ function cmsApi() {
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  publicDir: '../static',
-  plugins: [tailwind(), svelte({ configFile: false }), cmsApi()],
+  plugins: [tailwind(), sveltekit({ files: { assets: '../static' } }), cmsApi()],
   server: { host: '0.0.0.0', port: 4174, strictPort: true, cors: false, allowedHosts: [cmsHostname] }
 });

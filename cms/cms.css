@@ -16,7 +16,7 @@ button:disabled { opacity: .6; cursor: progress; }
 .cms-nav { padding: 1.25rem; border-right: 1px solid var(--border); background: white; }
 :is(.cms-nav, .cms-drawer) h2 { font-size: .85rem; font-weight: 650; margin-bottom: .4rem; }
 :is(.cms-nav, .cms-drawer) ul, .git-status { margin-bottom: 1.25rem; }
-:is(.cms-nav, .cms-drawer) li button, .create { width: 100%; text-align: left; margin-bottom: .2rem; overflow-wrap: anywhere; }
+:is(.cms-nav, .cms-drawer) li a, .create { display: block; border: 1px solid var(--border); background: white; padding: .45rem .75rem; font-size: .85rem; width: 100%; text-align: left; margin-bottom: .2rem; overflow-wrap: anywhere; }
 :is(.cms-nav, .cms-drawer) .active { color: var(--primary); background: var(--muted); }
 .git-status pre { font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .7rem; }
 .workspace { padding: 1.2rem; min-width: 0; }
@@ -166,3 +166,5 @@ summary { cursor: pointer; font-size: .85rem; }
 .workspace :is(pre, pre code) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .workspace .article-content table { table-layout: fixed; width: 100%; }
 .workspace .article-content :is(th, td) { overflow-wrap: anywhere; }
+
+.workspace-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem; margin-bottom: .45rem; }
