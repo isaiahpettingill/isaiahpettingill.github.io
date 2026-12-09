@@ -12,6 +12,7 @@
   import r from 'highlight.js/lib/languages/r';
   import julia from 'highlight.js/lib/languages/julia';
   import { Markdown } from '@tiptap/markdown';
+  import { Paragraph } from '@tiptap/extension-paragraph';
   import { Image } from '@tiptap/extension-image';
   import { TableKit } from '@tiptap/extension-table';
   import { TaskItem, TaskList } from '@tiptap/extension-list';
@@ -39,6 +40,16 @@
   let visitHref = $derived(panel === 'link' ? linkVisitUrl(url, pagePath) : '');
   let loaded;
 
+  const InlineImageParagraph = Paragraph.extend({
+    parseMarkdown(token, helpers) {
+      // StarterKit unwraps a standalone image for block-image schemas.
+      if (token.tokens?.length === 1 && token.tokens[0].type === 'image') {
+        return helpers.createNode('paragraph', undefined, helpers.parseInline(token.tokens));
+      }
+      return this.parent(token, helpers);
+    }
+  });
+
   const lowlight = createLowlight({ ...common, r, julia });
   const codeLanguages = [...lowlight.listLanguages(), 'mermaid'].sort();
 
@@ -59,8 +70,9 @@
     return new Editor({
       element: host,
       extensions: [
-        StarterKit.configure({ codeBlock: false, link: { openOnClick: false }, underline: false }),
+        StarterKit.configure({ codeBlock: false, paragraph: false, link: { openOnClick: false }, underline: false }),
         Markdown,
+        InlineImageParagraph,
         CodeBlockLowlight.configure({ lowlight }),
         Image.configure({ inline: true, allowBase64: true }),
         TableKit,
