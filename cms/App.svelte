@@ -7,6 +7,7 @@
   import { EditorView, basicSetup } from 'codemirror';
   import { Compartment } from '@codemirror/state';
   import RichEditor from './RichEditor.svelte';
+  import ContentEntry from '../src/lib/content/ContentEntry.svelte';
   import NavigationEditor from './NavigationEditor.svelte';
   import { languages } from '@codemirror/language-data';
   import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
@@ -57,12 +58,24 @@
     label: meta.title
   })));
   let canEditBody = $derived(document.meta.format !== 'quarto');
+  let showPreview = $derived(!showNavigation && (!canEditBody || (editorMode === 'source' && sourcePane === 'preview')));
   let moveTarget = $derived(document.collection === 'articles' ? 'projects' : 'articles');
   let moveLabel = $derived(moveTarget === 'projects' ? 'Projects' : 'Articles');
   let isPage = $derived(document.collection === 'pages');
   let isFixedPage = $derived(isPage && pageSlugs.includes(document.slug) && Boolean(document.revision));
   let isAbout = $derived(isPage && document.slug === 'about');
   let coverPreview = $derived(webUrl(document.meta.cover, true));
+  let previewEntry = $derived({
+    html: preview,
+    meta: {
+      ...document.meta,
+      title: document.meta.title || 'Untitled',
+      cover: coverPreview,
+      photo: webUrl(document.meta.photo, true),
+      ...Object.fromEntries(linkFields.map((key) => [key, webUrl(document.meta[key], true)])),
+      socials: socials.filter(({ label, url }) => label?.trim() && webUrl(url))
+    }
+  });
   let pagePath = $derived.by(() => {
     const slug = document.slug.replace(/^\/+|\/+$/g, '');
     if (!slug || (isPage && slug === 'home')) return '/';
@@ -134,6 +147,10 @@
   }
 
   async function useEntry(entry) {
+    clearTimeout(previewTimer);
+    previewRequest?.abort();
+    preview = '';
+    previewError = '';
     document = entry;
     categoryText = (entry.meta.categories || []).join(', ');
     socials = entry.meta.socials || [];
@@ -295,6 +312,7 @@
 
   async function selectSourcePane(pane) {
     sourcePane = pane;
+    await changeMode('source');
     await tick();
     if (pane === 'markdown') editor?.requestMeasure();
   }
@@ -407,7 +425,7 @@
   onMount(() => {
     const syncLayout = ({ matches }) => {
       entrySettingsOpen = !matches;
-      if (!matches) drawer?.close();
+      if (!matches && !showPreview) drawer?.close();
     };
     compactLayout.addEventListener('change', syncLayout);
 
@@ -416,8 +434,8 @@
     function positionHeader() {
       const shifted = compactLayout.matches && viewport
         && (viewport.offsetTop > 0 || window.document.documentElement.clientHeight - viewport.height > 80);
+      window.document.documentElement.style.setProperty('--cms-header-height', header.getBoundingClientRect().height + 'px');
       if (shifted) {
-        headerShell.style.setProperty('--cms-header-height', header.getBoundingClientRect().height + 'px');
         headerShell.style.setProperty('--cms-viewport-top', Math.max(0, viewport.offsetTop) + 'px');
       }
       headerShell.classList.toggle('viewport-shifted', Boolean(shifted));
@@ -465,6 +483,7 @@
       viewport?.removeEventListener('resize', positionHeader);
       viewport?.removeEventListener('scroll', positionHeader);
       headerObserver.disconnect();
+      window.document.documentElement.style.removeProperty('--cms-header-height');
       editor.destroy();
     };
   });
@@ -472,7 +491,7 @@
 
 <svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
 <div class="cms-header-shell" bind:this={headerShell}>
-<header class="cms-header">
+<header class="cms-header" class:preview-mode={showPreview}>
   <button type="button" class="mobile-menu" aria-label="Open menu" aria-controls="cms-drawer" aria-expanded={drawerOpen}
     onclick={() => { drawer.showModal(); drawerOpen = true; }}><Menu size={20} aria-hidden="true" /></button>
   <h1>Portfolio CMS</h1>
@@ -518,7 +537,7 @@
   {@render workspaceNavigation()}
 </dialog>
 
-<div class="cms-layout">
+<div class="cms-layout" class:preview-mode={showPreview}>
   <aside class="cms-nav" aria-label="Content and settings">
     {@render workspaceNavigation()}
   </aside>
@@ -625,7 +644,8 @@
         {#if canEditBody}
           <div class="toolbar editor-mode" aria-label="Editor mode">
             <button type="button" aria-pressed={editorMode === 'visual'} onclick={() => changeMode('visual')}>Visual</button>
-            <button type="button" aria-pressed={editorMode === 'source'} onclick={() => changeMode('source')}>Markdown + preview</button>
+            <button type="button" aria-pressed={editorMode === 'source' && sourcePane === 'markdown'} onclick={() => selectSourcePane('markdown')}>Markdown</button>
+            <button type="button" aria-pressed={showPreview} onclick={() => selectSourcePane('preview')}>Preview</button>
           </div>
         {:else}
           <label class="file-button">Import HTML<input type="file" accept=".html,.htm,text/html" onchange={importQuarto} /></label>
@@ -636,27 +656,15 @@
         <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
           onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} />
       </div>
-      {#if canEditBody && editorMode === 'source'}
-        <div class="toolbar source-pane-controls" aria-label="Markdown editor view">
-          <button type="button" aria-pressed={sourcePane === 'markdown'} onclick={() => selectSourcePane('markdown')}>Markdown</button>
-          <button type="button" aria-pressed={sourcePane === 'preview'} onclick={() => selectSourcePane('preview')}>Preview</button>
-        </div>
-      {/if}
-      <div class="editor-layout" hidden={canEditBody && editorMode !== 'source'} class:single={!canEditBody}>
-        <section class:mobile-pane-hidden={sourcePane !== 'markdown'} hidden={!canEditBody}>
-          <h2>Markdown</h2>
-          <div class="editor" bind:this={editorHost}></div>
-        </section>
-        <section class="preview" class:mobile-pane-hidden={canEditBody && sourcePane !== 'preview'}>
-          <h2>Preview</h2>
-          <div class="preview-body">
-            <h3>{document.meta.coverTitle?.trim() || document.meta.title || 'Untitled'}</h3>
-            {#if document.meta.overview}<div class="entry-overview">{document.meta.overview}</div>{/if}
-            {#if previewError}<p class="error">{previewError}</p>{/if}
-            <div class="article-content">{@html preview}</div>
-          </div>
-        </section>
-      </div>
+      <div class="editor" hidden={!canEditBody || editorMode !== 'source' || sourcePane !== 'markdown'} bind:this={editorHost}></div>
     </fieldset>
+    {#if showPreview}
+      <section class="site-preview" aria-label="Published layout preview" tabindex="0">
+        <div class="site-content">
+          {#if previewError}<p class="error" role="status">{previewError}</p>{/if}
+          <ContentEntry entry={previewEntry} home={isPage && document.slug === 'home'} about={isAbout} reading={!isPage} />
+        </div>
+      </section>
+    {/if}
   </main>
 </div>

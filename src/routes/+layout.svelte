@@ -60,7 +60,7 @@
   </div>
 </header>
 
-<main id="content" class="mx-auto w-full max-w-[1920px] flex-1 px-5 pt-6 pb-20 sm:px-8 sm:pt-8 sm:pb-28">
+<main id="content" class="site-content flex-1">
   {@render children()}
 </main>
 
