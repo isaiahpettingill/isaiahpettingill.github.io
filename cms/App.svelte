@@ -3,7 +3,7 @@
   import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { clearWorkspace, readWorkspace, writeWorkspace } from './drafts.js';
-  import { Menu, X } from '@lucide/svelte';
+  import { CodeXml, Eye, Menu, X } from '@lucide/svelte';
   import { EditorView, basicSetup } from 'codemirror';
   import { Compartment } from '@codemirror/state';
   import RichEditor from './RichEditor.svelte';
@@ -46,6 +46,7 @@
   const compactLayout = window.matchMedia('(max-width: 800px)');
   let entrySettingsOpen = $state(!compactLayout.matches);
   let sourcePane = $state('markdown');
+  let previewReturn = 'visual';
   let job = $state(null);
   let jobConnection = $state('');
   let jobTimer;
@@ -209,6 +210,7 @@
     changed = false;
     editorMode = stored?.editorMode ?? 'visual';
     sourcePane = stored?.sourcePane ?? 'markdown';
+    previewReturn = 'visual';
     entrySettingsOpen = stored?.entrySettingsOpen ?? !compactLayout.matches;
 
     if (showNavigation) {
@@ -315,6 +317,12 @@
     await changeMode('source');
     await tick();
     if (pane === 'markdown') editor?.requestMeasure();
+  }
+
+  function togglePreview() {
+    if (showPreview) return previewReturn === 'markdown' ? selectSourcePane('markdown') : changeMode('visual');
+    previewReturn = editorMode === 'source' ? 'markdown' : 'visual';
+    return selectSourcePane('preview');
   }
 
   async function changeMode(mode) {
@@ -425,7 +433,7 @@
   onMount(() => {
     const syncLayout = ({ matches }) => {
       entrySettingsOpen = !matches;
-      if (!matches && showNavigation) drawer?.close();
+      if (!matches) drawer?.close();
     };
     compactLayout.addEventListener('change', syncLayout);
 
@@ -491,7 +499,7 @@
 
 <svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
 <div class="cms-header-shell" bind:this={headerShell}>
-<header class="cms-header" class:entry-mode={!showNavigation}>
+<header class="cms-header">
   <button type="button" class="mobile-menu" aria-label="Open menu" aria-controls="cms-drawer" aria-expanded={drawerOpen}
     onclick={() => { drawer.showModal(); drawerOpen = true; }}><Menu size={20} aria-hidden="true" /></button>
   <h1>Portfolio CMS</h1>
@@ -537,7 +545,7 @@
   {@render workspaceNavigation()}
 </dialog>
 
-<div class="cms-layout" class:entry-mode={!showNavigation}>
+<div class="cms-layout">
   <aside class="cms-nav" aria-label="Content and settings">
     {@render workspaceNavigation()}
   </aside>
@@ -645,10 +653,12 @@
             })}>Move to {moveLabel}</button>
           {/if}
           {#if canEditBody}
-            <div class="toolbar editor-mode" aria-label="Editor mode">
-              <button type="button" aria-pressed={editorMode === 'visual'} onclick={() => changeMode('visual')}>Tiptap</button>
-              <button type="button" aria-pressed={editorMode === 'source' && sourcePane === 'markdown'} onclick={() => selectSourcePane('markdown')}>Raw</button>
-              <button type="button" aria-pressed={showPreview} onclick={() => selectSourcePane('preview')}>Preview</button>
+            <div class="toolbar editor-mode" role="group" aria-label="Editor view">
+              <button type="button" class="view-icon" aria-label="Raw Markdown" title="Raw Markdown"
+                aria-pressed={editorMode === 'source' && sourcePane === 'markdown'}
+                onclick={() => editorMode === 'source' && sourcePane === 'markdown' ? changeMode('visual') : selectSourcePane('markdown')}><CodeXml size={18} aria-hidden="true" /></button>
+              <button type="button" class="view-icon" aria-label="Preview" title="Preview" aria-pressed={showPreview}
+                onclick={togglePreview}><Eye size={18} aria-hidden="true" /></button>
             </div>
           {:else}
             <label class="file-button">Import HTML<input type="file" accept=".html,.htm,text/html" onchange={importQuarto} /></label>
