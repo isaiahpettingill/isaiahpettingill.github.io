@@ -425,7 +425,7 @@
   onMount(() => {
     const syncLayout = ({ matches }) => {
       entrySettingsOpen = !matches;
-      if (!matches && !showPreview) drawer?.close();
+      if (!matches && showNavigation) drawer?.close();
     };
     compactLayout.addEventListener('change', syncLayout);
 
@@ -491,7 +491,7 @@
 
 <svelte:window onbeforeunload={warnUnsaved} onkeydown={handleSaveShortcut} />
 <div class="cms-header-shell" bind:this={headerShell}>
-<header class="cms-header" class:preview-mode={showPreview}>
+<header class="cms-header" class:entry-mode={!showNavigation}>
   <button type="button" class="mobile-menu" aria-label="Open menu" aria-controls="cms-drawer" aria-expanded={drawerOpen}
     onclick={() => { drawer.showModal(); drawerOpen = true; }}><Menu size={20} aria-hidden="true" /></button>
   <h1>Portfolio CMS</h1>
@@ -537,7 +537,7 @@
   {@render workspaceNavigation()}
 </dialog>
 
-<div class="cms-layout" class:preview-mode={showPreview}>
+<div class="cms-layout" class:entry-mode={!showNavigation}>
   <aside class="cms-nav" aria-label="Content and settings">
     {@render workspaceNavigation()}
   </aside>
@@ -562,109 +562,113 @@
       <NavigationEditor bind:navigation bind:dirty={navigationDirty} disabled={Boolean(operation)}
         {writesLocked} {routes} save={() => action('Saving navigation…', saveNavigation)} />
     {/if}
-    <fieldset hidden={showNavigation} disabled={Boolean(operation)} oninput={() => changed = true}>
-      <label class="entry-title-field">Title<input bind:value={document.meta.title} oninput={titleChanged} /></label>
-      <details class="entry-settings" bind:open={entrySettingsOpen}>
-        <summary>Entry settings</summary>
-        <div class="properties">
-          {#if !isFixedPage}
-            <label>{isPage ? 'Route' : 'Slug'}<input placeholder={isPage ? '/notes/setup/' : 'my-article'} bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
-          {/if}
-          {#if !isPage}
-            <label>Categories<input placeholder="Graphics, Research" bind:value={categoryText} /></label>
-            <label>Publication date<input type="date" bind:value={document.meta.date} /></label>
-          {/if}
-          <label>Format
-            <select bind:value={document.meta.format} onchange={() => tick().then(queuePreview)}>
-              <option value="markdown">Markdown</option>
-              <option value="quarto">Rendered Quarto HTML</option>
-            </select>
-          </label>
-          {#if !isFixedPage}
-            <label class="check draft-toggle"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
-          {/if}
-        </div>
-        <details class="metadata cover-image">
-          <summary>Page cover</summary>
+    <fieldset class="entry-workbench" hidden={showNavigation} disabled={Boolean(operation)} oninput={() => changed = true}>
+      <div class="entry-inspector">
+        <label class="entry-title-field">Title<input bind:value={document.meta.title} oninput={titleChanged} /></label>
+        <details class="entry-settings" bind:open={entrySettingsOpen}>
+          <summary>Entry settings</summary>
           <div class="properties">
-            <label>Cover title (optional)<input placeholder={document.meta.title || 'Use page title'} bind:value={document.meta.coverTitle} /></label>
-            <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
-            <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
-            <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
+            {#if !isFixedPage}
+              <label>{isPage ? 'Route' : 'Slug'}<input placeholder={isPage ? '/notes/setup/' : 'my-article'} bind:value={document.slug} readonly={Boolean(document.revision)} oninput={() => slugEdited = true} /></label>
+            {/if}
+            {#if !isPage}
+              <label>Categories<input placeholder="Graphics, Research" bind:value={categoryText} /></label>
+              <label>Publication date<input type="date" bind:value={document.meta.date} /></label>
+            {/if}
+            <label>Format
+              <select bind:value={document.meta.format} onchange={() => tick().then(queuePreview)}>
+                <option value="markdown">Markdown</option>
+                <option value="quarto">Rendered Quarto HTML</option>
+              </select>
+            </label>
+            {#if !isFixedPage}
+              <label class="check draft-toggle"><input type="checkbox" bind:checked={document.meta.draft} /> Draft</label>
+            {/if}
           </div>
-          {#if coverPreview}
-            <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
+          <details class="metadata cover-image">
+            <summary>Page cover</summary>
+            <div class="properties">
+              <label>Cover title (optional)<input placeholder={document.meta.title || 'Use page title'} bind:value={document.meta.coverTitle} /></label>
+              <label>Cover image URL<input type="text" inputmode="url" placeholder="/images/cover.jpg or https://…" bind:value={document.meta.cover} /></label>
+              <label>Upload cover image<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" disabled={writesLocked} onchange={(event) => uploadImage(event, 'cover')} /></label>
+              <label>Cover image alt text (optional)<input bind:value={document.meta.coverAlt} /></label>
+            </div>
+            {#if coverPreview}
+              <img class="cover-preview" src={coverPreview} alt={document.meta.coverAlt || ''} />
+            {/if}
+          </details>
+          {#if !isPage}
+            <details class="metadata">
+              <summary>Article and project details</summary>
+              <div class="properties">
+                {#each Object.entries(fields) as [key, label]}
+                  <label class:wide={key === 'overview' || key === 'credits'}>{label}
+                    {#if key === 'overview' || key === 'credits'}
+                      <textarea rows="2" bind:value={document.meta[key]}></textarea>
+                    {:else}
+                      <input placeholder={linkFields.includes(key) ? 'https://' : ''} bind:value={document.meta[key]} />
+                    {/if}
+                  </label>
+                {/each}
+              </div>
+            </details>
+          {/if}
+          {#if isAbout}
+            <details class="metadata">
+              <summary>Profile and social links</summary>
+              <div class="properties">
+                {#each Object.entries(aboutFields) as [key, label]}
+                  <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
+                {/each}
+                <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => uploadImage(event, 'photo')} /></label>
+                {#each socials as social, index}
+                  <div class="social-row">
+                    <label>Social label<input bind:value={social.label} /></label>
+                    <label>Social URL<input bind:value={social.url} /></label>
+                    <button onclick={() => { socials = socials.filter((_, i) => i !== index); changed = true; }}>Remove</button>
+                  </div>
+                {/each}
+              </div>
+              <button onclick={() => socials = [...socials, { label: '', url: '' }]}>Add social link</button>
+            </details>
           {/if}
         </details>
-        {#if !isPage}
-          <details class="metadata">
-            <summary>Article and project details</summary>
-            <div class="properties">
-              {#each Object.entries(fields) as [key, label]}
-                <label class:wide={key === 'overview' || key === 'credits'}>{label}
-                  {#if key === 'overview' || key === 'credits'}
-                    <textarea rows="2" bind:value={document.meta[key]}></textarea>
-                  {:else}
-                    <input placeholder={linkFields.includes(key) ? 'https://' : ''} bind:value={document.meta[key]} />
-                  {/if}
-                </label>
-              {/each}
-            </div>
-          </details>
-        {/if}
-        {#if isAbout}
-          <details class="metadata">
-            <summary>Profile and social links</summary>
-            <div class="properties">
-              {#each Object.entries(aboutFields) as [key, label]}
-                <label>{label}<input type={key === 'email' ? 'email' : 'text'} bind:value={document.meta[key]} /></label>
-              {/each}
-              <label>Upload profile picture<input type="file" accept="image/*" disabled={writesLocked} onchange={(event) => uploadImage(event, 'photo')} /></label>
-              {#each socials as social, index}
-                <div class="social-row">
-                  <label>Social label<input bind:value={social.label} /></label>
-                  <label>Social URL<input bind:value={social.url} /></label>
-                  <button onclick={() => { socials = socials.filter((_, i) => i !== index); changed = true; }}>Remove</button>
-                </div>
-              {/each}
-            </div>
-            <button onclick={() => socials = [...socials, { label: '', url: '' }]}>Add social link</button>
-          </details>
-        {/if}
-      </details>
-      <div class="toolbar edit-tools">
-        <button class="primary desktop-save" disabled={writesLocked} aria-keyshortcuts="Control+S Meta+S" onclick={saveLocally}>Save</button>
-        {#if !isPage && document.revision}
-          <button type="button" disabled={writesLocked} onclick={() => action('Moving entry…', async () => {
-            const destination = moveLabel;
-            await save(moveTarget);
-            notice = 'Moved to ' + destination + '.';
-          })}>Move to {moveLabel}</button>
-        {/if}
-        {#if canEditBody}
-          <div class="toolbar editor-mode" aria-label="Editor mode">
-            <button type="button" aria-pressed={editorMode === 'visual'} onclick={() => changeMode('visual')}>Visual</button>
-            <button type="button" aria-pressed={editorMode === 'source' && sourcePane === 'markdown'} onclick={() => selectSourcePane('markdown')}>Markdown</button>
-            <button type="button" aria-pressed={showPreview} onclick={() => selectSourcePane('preview')}>Preview</button>
-          </div>
-        {:else}
-          <label class="file-button">Import HTML<input type="file" accept=".html,.htm,text/html" onchange={importQuarto} /></label>
-          {#if htmlFile}<span>{htmlFile}</span>{/if}
-        {/if}
       </div>
-      <div hidden={!canEditBody || editorMode !== 'visual'}>
-        <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
-          onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} />
-      </div>
-      <div class="editor" hidden={!canEditBody || editorMode !== 'source' || sourcePane !== 'markdown'} bind:this={editorHost}></div>
-    </fieldset>
-    {#if showPreview}
-      <section class="site-preview" aria-label="Published layout preview" tabindex="0">
-        <div class="site-content">
-          {#if previewError}<p class="error" role="status">{previewError}</p>{/if}
-          <ContentEntry entry={previewEntry} home={isPage && document.slug === 'home'} about={isAbout} reading={!isPage} />
+      <div class="entry-pane">
+        <div class="toolbar edit-tools">
+          <button class="primary desktop-save" disabled={writesLocked} aria-keyshortcuts="Control+S Meta+S" onclick={saveLocally}>Save</button>
+          {#if !isPage && document.revision}
+            <button type="button" disabled={writesLocked} onclick={() => action('Moving entry…', async () => {
+              const destination = moveLabel;
+              await save(moveTarget);
+              notice = 'Moved to ' + destination + '.';
+            })}>Move to {moveLabel}</button>
+          {/if}
+          {#if canEditBody}
+            <div class="toolbar editor-mode" aria-label="Editor mode">
+              <button type="button" aria-pressed={editorMode === 'visual'} onclick={() => changeMode('visual')}>Tiptap</button>
+              <button type="button" aria-pressed={editorMode === 'source' && sourcePane === 'markdown'} onclick={() => selectSourcePane('markdown')}>Raw</button>
+              <button type="button" aria-pressed={showPreview} onclick={() => selectSourcePane('preview')}>Preview</button>
+            </div>
+          {:else}
+            <label class="file-button">Import HTML<input type="file" accept=".html,.htm,text/html" onchange={importQuarto} /></label>
+            {#if htmlFile}<span>{htmlFile}</span>{/if}
+          {/if}
         </div>
-      </section>
-    {/if}
+        <div hidden={!canEditBody || editorMode !== 'visual'}>
+          <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
+            onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} />
+        </div>
+        <div class="editor" hidden={!canEditBody || editorMode !== 'source' || sourcePane !== 'markdown'} bind:this={editorHost}></div>
+        {#if showPreview}
+          <section class="site-preview" aria-label="Published layout preview" tabindex="0">
+            <div class="site-content">
+              {#if previewError}<p class="error" role="status">{previewError}</p>{/if}
+              <ContentEntry entry={previewEntry} home={isPage && document.slug === 'home'} about={isAbout} reading={!isPage} />
+            </div>
+          </section>
+        {/if}
+      </div>
+    </fieldset>
   </main>
 </div>

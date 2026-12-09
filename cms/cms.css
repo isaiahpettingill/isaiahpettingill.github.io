@@ -38,10 +38,21 @@ summary { cursor: pointer; font-size: .85rem; }
 .file-button:focus-within { outline: 2px solid var(--primary); }
 .editor { background: white; border: 1px solid var(--border); min-width: 0; }
 .editor .cm-editor { min-height: 28rem; max-height: 75vh; font-size: .9rem; }
-.cms-layout.preview-mode { grid-template-columns: minmax(0, 1fr); }
-.preview-mode > .cms-nav { display: none; }
+.cms-layout.entry-mode { grid-template-columns: minmax(0, 1fr); }
+.entry-mode > .cms-nav { display: none; }
+.entry-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
+  grid-template-areas: "content settings";
+  align-items: start;
+  gap: clamp(.8rem, 2vw, 1.5rem);
+}
+.entry-pane { grid-area: content; min-width: 0; overflow-wrap: anywhere; }
+.entry-pane > .edit-tools { margin-top: 0; }
+.entry-inspector { grid-area: settings; min-width: 0; }
+.entry-inspector .properties, .entry-inspector .social-row { grid-template-columns: minmax(0, 1fr); }
+.entry-inspector .social-row { display: grid; }
 .site-preview {
-  margin-inline: calc(-1 * var(--workspace-padding));
   min-height: min(18rem, 45dvh);
   max-height: calc(100dvh - var(--cms-header-height, 4rem) - 1rem);
   overflow: auto;
@@ -110,15 +121,18 @@ summary { cursor: pointer; font-size: .85rem; }
 }
 .rich-code-language { padding: .5rem .65rem; border-bottom: 1px solid var(--border); grid-template-columns: auto minmax(0, 12rem); align-items: center; }
 .entry-title-field { margin-bottom: .8rem; }
-.entry-settings > summary { display: none; }
+.entry-settings > summary { font-weight: 650; }
+.entry-settings[open] > summary { margin-bottom: .75rem; }
 .draft-toggle input { width: 1rem; height: 1rem; accent-color: var(--primary); }
 .mobile-menu, .mobile-save { display: none; }
 .cms-header .mobile-menu { place-items: center; width: 2.75rem; flex: none; padding: 0; }
-.cms-header.preview-mode .mobile-menu { display: grid; min-height: 2.75rem; }
-.cms-header.preview-mode h1 { flex: 1; }
+.cms-header.entry-mode .mobile-menu { display: grid; min-height: 2.75rem; }
+.cms-header.entry-mode h1 { flex: 1; }
 body:has(.cms-drawer[open]) { overflow: hidden; }
 
 @media (max-width: 800px) {
+  .entry-workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "settings" "content"; }
+  .site-preview { margin-inline: calc(-1 * var(--workspace-padding)); }
   .cms-header { flex-wrap: nowrap; padding: .35rem .65rem; }
   .cms-header h1 { flex: 1; min-width: 0; font-size: clamp(.95rem, 4vw, 1.15rem); line-height: 1.15; }
   .cms-header .toolbar { flex-wrap: nowrap; gap: .3rem; }
