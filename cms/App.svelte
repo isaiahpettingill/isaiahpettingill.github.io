@@ -22,6 +22,7 @@
   let routeReady = false;
   let allowedNavigation;
   let storageError = $state('');
+  let draftStorageAvailable = $state(true);
   let entries = $state([]);
   let document = $state(newDocument());
   let categoryText = $state('');
@@ -80,7 +81,8 @@
     const response = await fetch('/api/' + path, {
       method: data === undefined ? 'GET' : 'POST',
       headers: { 'X-Local-CMS': '1', ...(raw ? {} : { 'Content-Type': 'application/json' }) },
-      body: data === undefined || raw ? data : JSON.stringify(data), signal
+      body: data === undefined || raw ? data : JSON.stringify(data),
+      signal: signal ?? (data === undefined ? AbortSignal.timeout(8000) : undefined)
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
@@ -155,13 +157,15 @@
   }
 
   $effect(() => {
-    if (!activeRoute) return;
+    if (!activeRoute || !draftStorageAvailable) return;
     writeWorkspace(activeRoute, snapshot()).catch(() => {
+      draftStorageAvailable = false;
       storageError = 'This browser could not keep a local draft. Save before leaving.';
     });
   });
 
   async function forgetWorkspace(path) {
+    if (!draftStorageAvailable) return;
     try {
       await clearWorkspace(path);
     } catch {
@@ -175,11 +179,12 @@
     activeRoute = null;
     const route = page.data.cmsRoute;
     let stored;
-    if (!reset) {
+    if (!reset && draftStorageAvailable) {
       try {
         stored = await readWorkspace(path);
       } catch {
-        storageError = 'This browser could not read local drafts.';
+        draftStorageAvailable = false;
+        storageError = 'Local draft recovery is unavailable. Save before leaving this page.';
       }
     }
     showNavigation = route?.kind === 'navigation';
@@ -434,7 +439,9 @@
       parent: editorHost
     });
     async function initialize() {
-      await loadWorkspace();
+      loadWorkspace().catch(() => {
+        if (!notice) notice = 'The content list could not be loaded. You can still edit the open entry.';
+      });
       if (page.url.pathname === '/') {
         let last;
         try { last = localStorage.getItem(lastRouteKey); } catch { /* Use the default route. */ }

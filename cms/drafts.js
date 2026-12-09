@@ -6,6 +6,7 @@ function connect() {
     request.onupgradeneeded = () => request.result.createObjectStore('workspaces');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('The local draft database is blocked.'));
   });
   return database;
 }
@@ -20,6 +21,16 @@ async function transaction(mode, operation) {
   });
 }
 
-export const readWorkspace = (path) => transaction('readonly', (store) => store.get(path));
+export async function readWorkspace(path) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Local draft recovery timed out.')), 2000);
+  });
+  try {
+    return await Promise.race([transaction('readonly', (store) => store.get(path)), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 export const writeWorkspace = (path, state) => transaction('readwrite', (store) => store.put(state, path));
 export const clearWorkspace = (path) => transaction('readwrite', (store) => store.delete(path));
