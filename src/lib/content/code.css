@@ -1,6 +1,5 @@
-/* Apply the system color scheme to code without changing the surrounding page. */
+/* Follow the surrounding page's color scheme, including the CMS's light preview. */
 .article-content :is(pre, :not(pre) > code) {
-  color-scheme: light dark;
   --ctp-text: light-dark(var(--ctp-latte-text), var(--ctp-mocha-text));
   --ctp-base: light-dark(var(--ctp-latte-base), var(--ctp-mocha-base));
   --ctp-mauve: light-dark(var(--ctp-latte-mauve), var(--ctp-mocha-mauve));
@@ -26,12 +25,15 @@
 .article-content pre code { font-size: inherit; }
 .article-content :not(pre) > code { padding: .1em .25em; }
 
-/* Quarto uses Pandoc token classes instead of Highlight.js. */
-.article-content .sourceCode :is(.kw, .cf, .va) { color: var(--ctp-mauve); }
-.article-content .sourceCode :is(.st, .ch, .ss, .sc) { color: var(--ctp-green); }
-.article-content .sourceCode :is(.dv, .bn, .fl, .cn, .pp) { color: var(--ctp-peach); }
-.article-content .sourceCode :is(.fu, .at) { color: var(--ctp-blue); }
-.article-content .sourceCode .dt { color: var(--ctp-yellow); }
-.article-content .sourceCode .op { color: var(--ctp-sky); }
-.article-content .sourceCode :is(.bu, .er) { color: var(--ctp-red); }
-.article-content .sourceCode :is(.co, .do) { color: var(--ctp-overlay2); font-style: italic; }
+/* Quarto's pre-highlighted code uses Pandoc tokens, not Highlight.js classes. */
+.article-content :is(.sourceCode pre code, pre.sourceCode code, pre code.sourceCode) {
+  & :is(.kw, .cf, .va, .im) { color: var(--ctp-mauve); }
+  & :is(.st, .ch, .ss, .sc, .vs) { color: var(--ctp-green); }
+  & :is(.dv, .bn, .fl, .cn, .pp) { color: var(--ctp-peach); }
+  & :is(.fu, .at) { color: var(--ctp-blue); }
+  & .dt { color: var(--ctp-yellow); }
+  & :is(.op, .ot) { color: var(--ctp-sky); }
+  & :is(.bu, .er, .al) { color: var(--ctp-red); }
+  & :is(.co, .do, .cv, .an) { color: var(--ctp-overlay2); font-style: italic; }
+  & :is(.in, .wa) { color: var(--ctp-teal); font-style: italic; }
+}

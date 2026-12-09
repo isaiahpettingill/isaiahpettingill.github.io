@@ -56,6 +56,18 @@ test('imports Quarto body and keeps active content out of the page shell', () =>
   assert.doesNotMatch(html, /Navigation|Repeated title|script>|onclick|javascript:|allow-same-origin/);
 });
 
+test('keeps Quarto syntax tokens and line anchors without importing its colors', () => {
+  const html = renderContent({ quarto: `<main id="quarto-document-content">
+    <style>code span.ot { color: red; }</style>
+    <div class="sourceCode"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true"></a>x <span class="ot" style="color: red">&lt;-</span> <span class="fu">print</span>(<span class="st">&quot;hello&quot;</span>)</span></code></pre></div>
+    <div class="cell-output"><pre><code>[1] &quot;hello&quot;</code></pre></div>
+    </main>` });
+  assert.match(html, /<span id="cb1-1"><a href="#cb1-1" aria-hidden="true"><\/a>/);
+  assert.match(html, /<span class="ot">&lt;-<\/span> <span class="fu">print<\/span>/);
+  assert.match(html, /<pre><code>\[1\] "hello"<\/code><\/pre>/);
+  assert.doesNotMatch(html, /style|hljs/);
+});
+
 test('custom pages can use nested routes and skip reserved or unsafe paths', () => {
   assert.equal(isCustomPage('docs/getting-started'), true);
   for (const route of ['about', 'projects/demo', 'zombo', 'docs/../about', '/docs', 'docs//start']) {
