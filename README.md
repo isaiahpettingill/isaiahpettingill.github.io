@@ -96,6 +96,8 @@ For molab or marimo, paste the iframe snippet from Share, or use its embeddable 
 The footer egg opens the Godot Web export in `static/easter-eggs/`. To update
 it, run `make web` in the Terminal Room project with the Emscripten SDK
 activated, then copy the generated `build/web/` files into that directory.
+Skip `index.icon.png` and `index.apple-touch-icon.png` and point both icon
+links in the exported HTML at `../favicon.png`.
 After replacing `index.html`, include `portfolio.js` immediately after
 `virtualxt.js` so **Exit game** returns to the portfolio after saving. Keep the
 license link to `notices.txt` and update the notices when dependencies change.
