@@ -13,8 +13,9 @@ Distribution: http://svardos.org/
 Packages and corresponding sources: http://svardos.org/?p=repo
 The guest disk also includes installed component notices under C:\SVARDOS\DOC.
 
-TYPE FURY and IPIPTEST
-Source: https://github.com/isaiahpettingill/island_floppies
+TYPE FURY, IPIPTEST, Hello, Magic Eight, and DeciMatrix
+Source: https://github.com/isaiahpettingill/island_floppies/tree/9c50729
+The DeciMatrix floppy includes its original license.
 
 Artwork and models
 See the game's Esc menu under Credits for creator and license links.

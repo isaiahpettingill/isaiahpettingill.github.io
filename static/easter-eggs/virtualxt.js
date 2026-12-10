@@ -54,6 +54,13 @@
             const start = machine._pc_disk_data();
             return machine.HEAPU8.subarray(start, start + machine._pc_disk_size());
         },
+        serial_request() { return machine?._pc_serial_request() ?? 0; },
+        serial_reply(base64) {
+            if (!machine) return;
+            const bytes = Uint8Array.from(atob(base64), byte => byte.charCodeAt(0));
+            withBytes(machine, bytes, machine._pc_serial_reply);
+        },
+        rickroll() { window.location.assign("https://www.youtube.com/watch?v=dQw4w9WgXcQ"); },
         load_disk() {
             try { return localStorage.getItem(saveKey) ?? ""; }
             catch { return ""; }
