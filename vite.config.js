@@ -8,6 +8,7 @@ export default defineConfig({
     tailwindcss(),
     sveltekit({
       adapter: adapter(),
+      version: { pollInterval: 60_000 },
       prerender: {
         handleUnseenRoutes({ routes, message }) {
           if (routes.some((route) => !['/articles/[slug]', '/projects/[slug]', '/[...path]'].includes(route))) {

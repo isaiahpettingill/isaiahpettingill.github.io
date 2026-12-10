@@ -16,7 +16,7 @@
   <section class="recent" aria-labelledby={`recent-${collection}`}>
     <header class="recent-heading">
       <h2 id={`recent-${collection}`}>{heading}</h2>
-      <Button href={`/${collection}/`} variant="outline">See all {name} <ArrowRight aria-hidden="true" /></Button>
+      <Button href={`/${collection}/`} variant="outline" data-sveltekit-reload>See all {name} <ArrowRight aria-hidden="true" /></Button>
     </header>
     {#if entries.length}
       <EntryCardGrid {entries} {collection} heading="h3" label={heading} />

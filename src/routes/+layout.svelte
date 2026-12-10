@@ -1,5 +1,6 @@
 <script>
-  import { page } from '$app/state';
+  import { version } from '$app/env';
+  import { page, updated } from '$app/state';
   import { onMount } from 'svelte';
   import { asset, resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -13,6 +14,44 @@
   let navigation = $derived(data?.navigation ?? { header: [], footer: [] });
   let dark = $state(false);
   let preference;
+  const listingRoutes = new Set(['/', '/articles', '/projects']);
+
+  function isListing(href) {
+    return listingRoutes.has(href.replace(/\/$/, '') || '/');
+  }
+
+  // Pages can publish the version marker before its edge cache serves newer HTML.
+  $effect(() => {
+    if (!updated.current || !isListing(page.url.pathname)) return;
+    const url = location.href;
+    const controller = new AbortController();
+    let checking = false;
+    async function refreshListing() {
+      if (checking || document.hidden || location.href !== url) return;
+      checking = true;
+      try {
+        const response = await fetch(url, { cache: 'reload', signal: controller.signal });
+        if (!response.ok) return;
+        const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const deployed = html.querySelector('meta[name="portfolio-build"]')?.getAttribute('content');
+        if (deployed && deployed !== version && !controller.signal.aborted && !document.hidden && location.href === url) {
+          location.reload();
+        }
+      } catch {
+        // Keep the current page when offline or when a deployment is still propagating.
+      } finally {
+        checking = false;
+      }
+    }
+    void refreshListing();
+    const retry = window.setInterval(refreshListing, 15_000);
+    document.addEventListener('visibilitychange', refreshListing);
+    return () => {
+      controller.abort();
+      window.clearInterval(retry);
+      document.removeEventListener('visibilitychange', refreshListing);
+    };
+  });
 
   function applyTheme(value) {
     dark = value;
@@ -21,6 +60,7 @@
   }
 
   onMount(() => {
+    void updated.check();
     try { preference = localStorage.getItem('portfolio-theme'); } catch {}
     const system = matchMedia('(prefers-color-scheme: dark)');
     const sync = () => applyTheme(preference === 'dark' || (preference !== 'light' && system.matches));
@@ -46,6 +86,10 @@
   }
 </script>
 
+<svelte:head>
+  <meta name="portfolio-build" content={version} />
+</svelte:head>
+
 {#snippet headerLinks()}
       {#each navigation.header as { label, href, icon }}
         {#if icon === 'github'}
@@ -53,6 +97,7 @@
         {:else}
           <a
             {href}
+            data-sveltekit-reload={isListing(href) ? '' : undefined}
             onclick={closeMenu}
             aria-current={isCurrent(href) ? 'page' : undefined}
             class="underline-offset-4 hover:underline aria-[current=page]:text-primary aria-[current=page]:underline"
@@ -67,7 +112,7 @@
 <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:p-3">Skip to content</a>
 <header class="shrink-0 border-b border-border">
   <div class="relative mx-auto flex max-w-[1920px] items-center gap-x-2 px-5 py-4 sm:gap-x-4 sm:px-8">
-    <a class="mr-auto inline-flex min-w-0 items-center gap-2 font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>
+    <a class="mr-auto inline-flex min-w-0 items-center gap-2 font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} data-sveltekit-reload aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>
       <img src={asset('/favicon.png')} alt="" width="32" height="32" class="shrink-0 rounded-full border border-border bg-white p-0.5" />
       Isaiah Pettingill
     </a>
@@ -101,7 +146,7 @@
           <h2 class="mb-2 font-heading font-semibold">{section.title}</h2>
           <ul class="grid gap-2 text-sm">
             {#each section.links as { label, href }}
-              <li><a class="underline-offset-4 hover:text-primary hover:underline" {href}>{label}</a></li>
+              <li><a class="underline-offset-4 hover:text-primary hover:underline" {href} data-sveltekit-reload={isListing(href) ? '' : undefined}>{label}</a></li>
             {/each}
           </ul>
         </section>
