@@ -1,7 +1,7 @@
 ---
 title: Family History with System One Models
 format: markdown
-draft: true
+draft: false
 categories: []
 github: https://github.com/isaiahpettingill/LegacyFamilyTreeReaderScripts
 date: 2026-12-07
