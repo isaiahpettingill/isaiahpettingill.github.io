@@ -1,10 +1,11 @@
 ---
-title: Family History with System One Models
+title: Family History with System One Models (Part 1)
 format: markdown
 draft: false
 categories: []
 github: https://github.com/isaiahpettingill/LegacyFamilyTreeReaderScripts
 date: 2026-12-07
+cover: /media/jamesdemers-antique-books-101577-1920-d0090688f198.jpg
 ---
 
 ## Background
