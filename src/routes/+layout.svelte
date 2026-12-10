@@ -1,8 +1,9 @@
 <script>
   import { page } from '$app/state';
+  import { onMount } from 'svelte';
   import { asset, resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { Egg } from '@lucide/svelte';
+  import { Egg, Moon, Sun } from '@lucide/svelte';
   import { siGithub } from 'simple-icons';
   import '../app.css';
 
@@ -10,6 +11,30 @@
 
   let { children, data } = $props();
   let navigation = $derived(data?.navigation ?? { header: [], footer: [] });
+  let dark = $state(false);
+  let preference;
+
+  function applyTheme(value) {
+    dark = value;
+    document.documentElement.classList.toggle('dark', value);
+    document.documentElement.classList.toggle('light', !value);
+  }
+
+  onMount(() => {
+    try { preference = localStorage.getItem('portfolio-theme'); } catch {}
+    const system = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => applyTheme(preference === 'dark' || (preference !== 'light' && system.matches));
+    sync();
+    system.addEventListener('change', sync);
+    return () => system.removeEventListener('change', sync);
+  });
+
+  function toggleTheme() {
+    const next = !dark;
+    preference = next ? 'dark' : 'light';
+    applyTheme(next);
+    try { localStorage.setItem('portfolio-theme', preference); } catch {}
+  }
 
   function closeMenu(event) {
     const menu = event.currentTarget.closest('details');
@@ -41,9 +66,9 @@
 {:else}
 <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:p-3">Skip to content</a>
 <header class="shrink-0 border-b border-border">
-  <div class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
-    <a class="inline-flex items-center gap-2 font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>
-      <img src={asset('/favicon.png')} alt="" width="28" height="28" class="shrink-0 rounded-sm" />
+  <div class="relative mx-auto flex max-w-[1920px] items-center gap-x-2 px-5 py-4 sm:gap-x-4 sm:px-8">
+    <a class="mr-auto inline-flex min-w-0 items-center gap-2 font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>
+      <img src={asset('/favicon.png')} alt="" width="32" height="32" class="shrink-0 rounded-full border border-border bg-white p-0.5" />
       Isaiah Pettingill
     </a>
     <nav aria-label="Main" class="desktop-navigation flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -57,6 +82,10 @@
         </nav>
       </details>
     {/if}
+    <button type="button" class="theme-toggle" aria-label="Dark mode" aria-pressed={dark} title="Toggle light or dark mode" onclick={toggleTheme}>
+      <span class="theme-moon"><Moon size={18} aria-hidden="true" /></span>
+      <span class="theme-sun"><Sun size={18} aria-hidden="true" /></span>
+    </button>
   </div>
 </header>
 
@@ -87,6 +116,11 @@
 {/if}
 
 <style>
+  .theme-toggle { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border: 1px solid var(--border); cursor: pointer; }
+  .theme-toggle:hover { background: var(--muted); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .theme-sun, :global(.dark) .theme-moon { display: none; }
+  :global(.dark) .theme-sun { display: block; }
   .mobile-navigation { display: none; }
   .mobile-navigation summary {
     cursor: pointer;
@@ -100,8 +134,14 @@
   @media (max-width: 699px) {
     .desktop-navigation { display: none; }
     .mobile-navigation { display: block; }
-    .mobile-navigation[open] { width: 100%; }
-    .mobile-navigation[open] summary { width: fit-content; margin-left: auto; }
+    .mobile-navigation nav {
+      position: absolute;
+      inset: 100% 0 auto;
+      z-index: 2;
+      padding: .5rem 1.25rem;
+      background: var(--background);
+      border-bottom: 1px solid var(--border);
+    }
   }
 
   .footer-links {
