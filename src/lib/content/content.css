@@ -29,18 +29,31 @@
 .entry-overview p, .entry-details dd { white-space: pre-line; }
 .entry-details { align-self: start; border: 1px solid var(--border); padding: 1rem; font-size: .9rem; overflow-wrap: anywhere; }
 .entry-details dd + dt { margin-top: 1rem; }
-.reading-layout { --reading-width: 43rem; margin-inline: auto; max-width: 58rem; padding-top: clamp(.5rem, 2vw, 1.5rem); }
-.reading-layout :is(.reading-header, .article-content, .entry-details) { max-width: var(--reading-width); margin-inline: auto; }
+.reading-layout { --reading-width: 43rem; container-type: inline-size; padding-top: clamp(.5rem, 2vw, 1.5rem); }
+.reading-layout .reading-header, .reading-body { max-width: var(--reading-width); margin-inline: auto; }
+.reading-body > .article-content { max-width: none; min-width: 0; }
+.reading-body > .entry-details { margin-bottom: 1.5rem; }
+@container (min-width: 71rem) {
+  .reading-body {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--reading-width)) minmax(0, 1fr);
+    grid-template-areas: ". prose links";
+    column-gap: 2rem;
+  }
+  .reading-body > .article-content { grid-area: prose; }
+  .reading-body > .entry-details { grid-area: links; inline-size: min(100%, 14rem); margin-bottom: 0; }
+}
 .reading-header { margin-bottom: clamp(1.5rem, 4vw, 2.5rem); }
 .reading-header .entry-title { margin-bottom: 0; }
 .reading-subtitle { font-size: clamp(1.125rem, 2.25vw, 1.5rem); line-height: 1.45; }
 .reading-header :is(.reading-subtitle, time) { display: block; margin-top: .75rem; color: var(--muted-foreground); }
 .reading-header time { font-size: .875rem; }
-.reading-cover { margin-bottom: clamp(1.5rem, 4vw, 2.75rem); }
+.reading-cover { margin: 0 auto clamp(1.5rem, 4vw, 2.75rem); }
+.reading-layout .reading-cover { max-width: 58rem; }
 .reading-cover img { display: block; margin-inline: auto; max-width: 100%; height: auto; }
 .article-content { max-width: 72ch; font-family: var(--font-heading); line-height: 1.75; overflow-wrap: anywhere; }
 .article-content.reading-prose { font: clamp(1.125rem, 1.75vw, 1.25rem)/1.65 var(--font-heading); }
-.reading-layout .entry-details { margin-top: 2rem; }
 :is(.article-content, .reading-prose > .tiptap) > * + * { margin-top: 1rem; }
 .article-content :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-heading); font-weight: 650; line-height: 1.25; margin-block: 1.5em .55em; }
 .article-content h1 { font-size: 2rem; }

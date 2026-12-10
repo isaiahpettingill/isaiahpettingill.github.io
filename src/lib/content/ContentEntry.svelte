@@ -13,6 +13,27 @@
   ]);
 </script>
 
+{#snippet entryDetails()}
+  <aside class="entry-details" aria-label="Entry details">
+    <dl>
+      {#each details as [key, label]}
+        <dt>{label}</dt>
+        <dd>
+          {#if linkFields.includes(key)}
+            <a href={entry.meta[key]}>{entry.meta[key].replace(/^https?:\/\//, '')} ↗</a>
+          {:else}
+            {entry.meta[key]}
+          {/if}
+        </dd>
+      {/each}
+    </dl>
+  </aside>
+{/snippet}
+
+{#snippet articleBody()}
+  <div class="article-content" class:reading-prose={reading || entry.meta.format === 'quarto'}>{@html entry.html}</div>
+{/snippet}
+
 <div class:with-sidebar={!reading && (profile || details.length > 0)} class:profile-layout={about}
   class:reading-layout={reading} class="entry-layout">
   <article class="min-w-0">
@@ -36,7 +57,14 @@
         <p>{entry.meta.overview}</p>
       </section>
     {/if}
-    <div class="article-content" class:reading-prose={reading || entry.meta.format === 'quarto'}>{@html entry.html}</div>
+    {#if reading}
+      <div class="reading-body">
+        {#if details.length}{@render entryDetails()}{/if}
+        {@render articleBody()}
+      </div>
+    {:else}
+      {@render articleBody()}
+    {/if}
   </article>
   {#if profile}
     <aside class="profile-sidebar" aria-label="Profile and links">
@@ -59,20 +87,7 @@
       {/if}
     </aside>
   {/if}
-  {#if details.length}
-    <aside class="entry-details" aria-label="Entry details">
-      <dl>
-        {#each details as [key, label]}
-          <dt>{label}</dt>
-          <dd>
-            {#if linkFields.includes(key)}
-              <a href={entry.meta[key]}>{entry.meta[key].replace(/^https?:\/\//, '')} ↗</a>
-            {:else}
-              {entry.meta[key]}
-            {/if}
-          </dd>
-        {/each}
-      </dl>
-    </aside>
+  {#if !reading && details.length}
+    {@render entryDetails()}
   {/if}
 </div>
