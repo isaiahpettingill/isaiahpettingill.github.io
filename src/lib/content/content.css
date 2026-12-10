@@ -39,9 +39,9 @@
 .reading-cover { margin-bottom: clamp(1.5rem, 4vw, 2.75rem); }
 .reading-cover img { display: block; margin-inline: auto; max-width: 100%; height: auto; }
 .article-content { max-width: 72ch; font-family: var(--font-heading); line-height: 1.75; overflow-wrap: anywhere; }
-:is(.reading-layout .article-content, .article-content.quarto-content) { font: clamp(1.125rem, 1.75vw, 1.25rem)/1.65 Georgia, 'Times New Roman', serif; }
+.article-content.reading-prose { font: clamp(1.125rem, 1.75vw, 1.25rem)/1.65 Georgia, 'Times New Roman', serif; }
 .reading-layout .entry-details { margin-top: 2rem; }
-.article-content > * + * { margin-top: 1rem; }
+:is(.article-content, .reading-prose > .tiptap) > * + * { margin-top: 1rem; }
 .article-content :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-heading); font-weight: 650; line-height: 1.25; margin-block: 1.5em .55em; }
 .article-content h1 { font-size: 2rem; }
 .article-content h2 { font-size: 1.6rem; }

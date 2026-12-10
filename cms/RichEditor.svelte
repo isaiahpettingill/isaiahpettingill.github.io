@@ -20,7 +20,7 @@
   import { editorLinkHref, linkAt, linkVisitUrl } from './editor-links.js';
   import { cleanHtml, RawHtml, SourceBlock, SourceInline } from './rich-markdown.js';
 
-  let { initialMarkdown, onChange, onFiles, disabled, writesLocked, pagePath } = $props();
+  let { initialMarkdown, onChange, onFiles, disabled, writesLocked, pagePath, reading = false } = $props();
   let host = $state();
   let editor = $state.raw();
   let toolbarVersion = $state(0);
@@ -331,5 +331,5 @@
       </div>
     </form>
   {/if}
-  <div class="rich-content article-content" bind:this={host}></div>
+  <div class="rich-content article-content" class:reading-prose={reading} bind:this={host}></div>
 </section>

@@ -667,7 +667,7 @@
         </div>
         <div hidden={!canEditBody || editorMode !== 'visual'}>
           <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
-            onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} />
+            onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} reading={!isPage} />
         </div>
         <div class="editor" hidden={!canEditBody || editorMode !== 'source' || sourcePane !== 'markdown'} bind:this={editorHost}></div>
         {#if showPreview}

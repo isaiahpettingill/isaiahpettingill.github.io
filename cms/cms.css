@@ -104,7 +104,7 @@ summary { cursor: pointer; font-size: .85rem; }
 .rich-content { max-width: none; }
 .rich-content .tiptap { min-height: 28rem; padding: clamp(.8rem, 3vw, 1.6rem); outline: 0; }
 .rich-content .tiptap > :first-child { margin-top: 0; }
-.rich-content .tiptap > * + * { margin-top: .8rem; }
+.rich-content:not(.reading-prose) .tiptap > * + * { margin-top: .8rem; }
 .rich-content .tiptap :is(img, table) { max-width: 100%; }
 .rich-content .tiptap a { cursor: pointer; }
 .rich-content .tiptap img { display: inline-block; vertical-align: middle; }
@@ -145,7 +145,7 @@ body:has(.cms-drawer[open]) { overflow: hidden; }
   .entry-settings > :not(summary) { margin-inline: .75rem; }
   .entry-settings .draft-toggle { min-height: 2.75rem; cursor: pointer; }
   .desktop-save { display: none; }
-  .editor .cm-editor, .rich-content .tiptap { font-size: 1rem; }
+  .editor .cm-editor, .rich-content:not(.reading-prose) .tiptap { font-size: 1rem; }
   .editor .cm-editor { max-height: 60dvh; }
   .rich-toolbar { position: relative; gap: .35rem; padding: .45rem; }
   .rich-toolbar .rich-tool { flex: none; min-height: 2.75rem; width: 2.75rem; }
