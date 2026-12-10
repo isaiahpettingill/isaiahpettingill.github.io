@@ -36,7 +36,7 @@
         <p>{entry.meta.overview}</p>
       </section>
     {/if}
-    <div class="article-content">{@html entry.html}</div>
+    <div class="article-content" class:quarto-content={entry.meta.format === 'quarto'}>{@html entry.html}</div>
   </article>
   {#if profile}
     <aside class="profile-sidebar" aria-label="Profile and links">

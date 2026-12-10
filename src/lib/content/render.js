@@ -74,6 +74,7 @@ const autoLanguages = [
 ];
 
 const mathTags = 'math semantics annotation mrow mi mn mo mtext mspace msup msub msubsup mfrac msqrt mroot mtable mtr mtd mover munder munderover mpadded mphantom menclose'.split(' ');
+const importedFontClass = /(?:^|:)!?font-(?:sans|serif|mono|monospace|heading|body|\[(?:family-name:)?[^\]]+\])!?$/;
 
 export function renderContent({ markdown: source = '', quarto = '' }) {
   const $ = load(quarto || markdown.parse(source));
@@ -82,6 +83,14 @@ export function renderContent({ markdown: source = '', quarto = '' }) {
     : $('body');
   const root = article.length ? article : $('body');
   root.find('script, style, link, nav, #title-block-header, .quarto-title-block, .code-copy-button, .anchorjs-link').remove();
+  if (quarto) {
+    root.find('[class]').each((_, node) => {
+      const el = $(node);
+      const classes = el.attr('class').split(/\s+/).filter((name) => name && !importedFontClass.test(name));
+      if (classes.length) el.attr('class', classes.join(' '));
+      else el.removeAttr('class');
+    });
+  }
   root.find('pre > code').each((_, node) => {
     const code = $(node);
     const language = (code.attr('class') || '').match(/(?:^|\s)language-([\w+-]+)/)?.[1];

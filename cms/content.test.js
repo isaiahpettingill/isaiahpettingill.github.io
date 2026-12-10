@@ -68,6 +68,16 @@ test('keeps Quarto syntax tokens and line anchors without importing its colors',
   assert.doesNotMatch(html, /style|hljs/);
 });
 
+test('Quarto prose uses site typography instead of imported font overrides', () => {
+  const html = renderContent({ quarto: `<main>
+    <section class="level1 font-sans"><p class="font-monospace sm:font-mono font-bold">
+    Text <span class="font-[Arial]" style="font-family: Arial">with a span</span> and <code>code</code>.</p></section>
+    </main>` });
+  assert.match(html, /<section class="level1"><p class="font-bold">/);
+  assert.match(html, /<span>with a span<\/span> and <code>code<\/code>/);
+  assert.doesNotMatch(html, /font-(?:sans|mono|\[)|font-family/);
+});
+
 test('custom pages can use nested routes and skip reserved or unsafe paths', () => {
   assert.equal(isCustomPage('docs/getting-started'), true);
   for (const route of ['about', 'projects/demo', 'zombo', 'docs/../about', '/docs', 'docs//start']) {
