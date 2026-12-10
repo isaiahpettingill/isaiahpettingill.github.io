@@ -109,8 +109,8 @@
 {#if page.route.id === '/easter-eggs'}
   {@render children()}
 {:else}
-<a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:p-3">Skip to content</a>
-<header class="shrink-0 border-b border-border">
+<a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-30 focus:bg-background focus:p-3">Skip to content</a>
+<header class="site-header sticky top-0 z-20 shrink-0 border-b border-border bg-background">
   <div class="relative mx-auto flex max-w-[1920px] items-center gap-x-2 px-5 py-4 sm:gap-x-4 sm:px-8">
     <a class="mr-auto inline-flex min-w-0 items-center gap-2 font-heading font-semibold tracking-tight hover:text-primary" href={resolve('/')} data-sveltekit-reload aria-label="Isaiah Pettingill — Home" aria-current={isCurrent('/') ? 'page' : undefined}>
       <img src={asset('/favicon.png')} alt="" width="32" height="32" class="shrink-0 rounded-full border border-border bg-white p-0.5" />
@@ -161,6 +161,7 @@
 {/if}
 
 <style>
+  :global(html:has(.site-header)) { scroll-padding-top: 5.5rem; }
   .theme-toggle { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border: 1px solid var(--border); cursor: pointer; }
   .theme-toggle:hover { background: var(--muted); }
   .theme-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
