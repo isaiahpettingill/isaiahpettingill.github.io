@@ -1,5 +1,5 @@
 ---
-title: Reliving the Glory Days of Block-Based Game Coding (with AI)
+title: "GameWaffle: MIT Scratch but for Retro-Style Games"
 format: markdown
 draft: true
 categories: []
