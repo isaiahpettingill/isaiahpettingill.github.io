@@ -1,0 +1,20 @@
+The Terminal Room — third-party notices
+
+Godot Engine 4.7.2
+See godot-license.txt and godot-third-party.txt.
+Source: https://github.com/godotengine/godot/tree/ed1daf0bf
+
+VirtualXT and standalone bindings
+See virtualxt-license.txt and virtualxt-bindings-license.txt.
+Source (including BIOS): https://github.com/isaiahpettingill/virtualxt-rs/tree/0b9741cdb93c869d4ed733f5e482d27bb500f766
+
+SvarDOS 20250427
+Distribution: http://svardos.org/
+Packages and corresponding sources: http://svardos.org/?p=repo
+The guest disk also includes installed component notices under C:\SVARDOS\DOC.
+
+TYPE FURY and IPIPTEST
+Source: https://github.com/isaiahpettingill/island_floppies
+
+Artwork and models
+See the game's Esc menu under Credits for creator and license links.

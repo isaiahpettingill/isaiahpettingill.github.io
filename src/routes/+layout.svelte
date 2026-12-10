@@ -106,9 +106,6 @@
       {/each}
 {/snippet}
 
-{#if page.route.id === '/easter-eggs'}
-  {@render children()}
-{:else}
 <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-30 focus:bg-background focus:p-3">Skip to content</a>
 <header class="site-header sticky top-0 z-20 shrink-0 border-b border-border bg-background">
   <div class="relative mx-auto flex max-w-[1920px] items-center gap-x-2 px-5 py-4 sm:gap-x-4 sm:px-8">
@@ -155,10 +152,9 @@
   {/if}
   <div class="mx-auto flex max-w-[1920px] items-center justify-between gap-4 px-5 py-4 text-xs sm:px-8">
     <p>© {year} Isaiah Pettingill. All rights reserved.</p>
-    <a class="easter-egg" href={resolve('/easter-eggs/')} aria-label="Easter eggs"><Egg size={22} /></a>
+    <a class="easter-egg" href={asset('easter-eggs/index.html')} data-sveltekit-reload aria-label="Easter eggs"><Egg size={22} /></a>
   </div>
 </footer>
-{/if}
 
 <style>
   :global(html:has(.site-header)) { scroll-padding-top: 5.5rem; }

@@ -90,3 +90,12 @@ Markdown supports GFM tables, task lists, code fences, footnotes, inline and dis
 ```
 
 For molab or marimo, paste the iframe snippet from Share, or use its embeddable URL with the `molab` or `marimo` shortcode. Every iframe gets a **Fullscreen** link that opens its source directly in a new tab. The embed host controls whether it can be framed. Uploaded assets go to `static/media/` and are limited to 90 MiB each. The CMS also accepts raw HTML video and audio tags for sources and captions.
+
+## Easter egg
+
+The footer egg opens the Godot Web export in `static/easter-eggs/`. To update
+it, run `make web` in the Terminal Room project with the Emscripten SDK
+activated, then copy the generated `build/web/` files into that directory.
+After replacing `index.html`, include `portfolio.js` immediately after
+`virtualxt.js` so **Exit game** returns to the portfolio after saving. Keep the
+license link to `notices.txt` and update the notices when dependencies change.
