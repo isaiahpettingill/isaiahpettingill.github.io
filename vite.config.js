@@ -10,6 +10,7 @@ export default defineConfig({
       adapter: adapter(),
       version: { pollInterval: 60_000 },
       prerender: {
+        entries: ['*', '/robots.txt', '/sitemap.xml'],
         handleUnseenRoutes({ routes, message }) {
           if (routes.some((route) => !['/articles/[slug]', '/projects/[slug]', '/[...path]'].includes(route))) {
             throw new Error(message);
