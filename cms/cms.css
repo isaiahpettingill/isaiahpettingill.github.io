@@ -103,6 +103,7 @@ summary { cursor: pointer; font-size: .85rem; }
 .rich-visit-link:hover { border-color: var(--primary); }
 .rich-content { max-width: none; }
 .rich-content .tiptap { min-height: 28rem; padding: clamp(.8rem, 3vw, 1.6rem); outline: 0; }
+.rich-content.reading-prose .tiptap { font-size: clamp(1rem, 1.5vw, 1.125rem); }
 .rich-content .tiptap > :first-child { margin-top: 0; }
 .rich-content:not(.reading-prose) .tiptap > * + * { margin-top: .8rem; }
 .rich-content .tiptap :is(img, table) { max-width: 100%; }

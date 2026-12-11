@@ -4,13 +4,8 @@
   import { page } from '$app/state';
   import { clearWorkspace, readWorkspace, writeWorkspace } from './drafts.js';
   import { CodeXml, Eye, Menu, X } from '@lucide/svelte';
-  import { EditorView, basicSetup } from 'codemirror';
-  import { Compartment } from '@codemirror/state';
-  import RichEditor from './RichEditor.svelte';
   import ContentEntry from '../src/lib/content/ContentEntry.svelte';
   import NavigationEditor from './NavigationEditor.svelte';
-  import { languages } from '@codemirror/language-data';
-  import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
   import { fields, aboutFields, linkFields, pageSlugs, webUrl } from '../src/lib/content/model.js';
 
   const newDocument = (collection = 'articles') => ({
@@ -50,8 +45,8 @@
   let job = $state(null);
   let jobConnection = $state('');
   let jobTimer;
+  let checkingJob = false;
   let stopped = false;
-  const editable = new Compartment();
   let jobRunning = $derived(job?.state === 'running');
   let writesLocked = $derived(Boolean(job?.writesLocked));
   let routes = $derived(entries.filter((entry) => !entry.meta.draft).map(({ collection, slug, meta }) => ({
@@ -84,11 +79,15 @@
   });
   let slugEdited = $state(false);
   let editor;
+  let setSourceEditable;
+  let sourceLoading;
+  let RichEditor = $state();
   let richEditor = $state();
   let editorMode = $state('visual');
   let editorHost = $state();
   let previewTimer;
   let previewRequest;
+  let renderedPreview;
   let synchronizing = false;
 
   async function api(path, data, raw = false, signal) {
@@ -106,51 +105,69 @@
   function queuePreview() {
     clearTimeout(previewTimer);
     previewRequest?.abort();
-    if (canEditBody && editorMode === 'visual') return;
+    if (!showPreview) return;
     if (document.meta.format === 'quarto' && !document.quarto) {
+      renderedPreview = undefined;
       preview = '';
       previewError = 'Choose a rendered Quarto HTML file to preview it.';
+      return;
+    }
+    const source = canEditBody ? { markdown: document.markdown } : { quarto: document.quarto };
+    if (renderedPreview && renderedPreview.markdown === source.markdown && renderedPreview.quarto === source.quarto) {
+      previewError = '';
       return;
     }
     previewTimer = setTimeout(async () => {
       const request = new AbortController();
       previewRequest = request;
       try {
-        const { html } = await api('preview', {
-          markdown: document.markdown, quarto: canEditBody ? '' : document.quarto
-        }, false, request.signal);
+        const { html } = await api('preview', source, false, request.signal);
         if (!request.signal.aborted) {
+          renderedPreview = source;
           preview = html;
           previewError = '';
         }
       } catch (error) {
         if (!request.signal.aborted) previewError = error.message;
       }
-    }, 250);
+    }, 0);
   }
 
-  async function loadWorkspace() {
-    const [documents, git] = await Promise.all([api('entries'), api('status')]);
-    entries = documents;
+  async function loadEntries() {
+    entries = await api('entries');
+  }
+
+  async function loadGitStatus() {
+    const git = await api('status');
     details = [git.branch, git.changes || 'Working tree clean'].join('\n');
+  }
+
+  function refreshGitStatus() {
+    if (window.document.querySelector('.git-status[open]')) {
+      loadGitStatus().catch((error) => details = error.message);
+    }
   }
 
   async function action(label, task) {
     if (operation) return;
     operation = label;
-    editor?.dispatch({ effects: editable.reconfigure(EditorView.editable.of(false)) });
+    setSourceEditable?.(false);
     notice = '';
     try { await task(); } catch (error) { notice = error.message; }
     finally {
       operation = '';
-      editor?.dispatch({ effects: editable.reconfigure(EditorView.editable.of(true)) });
+      setSourceEditable?.(true);
     }
   }
 
   async function useEntry(entry) {
+    const sameEntry = document.collection === entry.collection && document.slug === entry.slug;
     clearTimeout(previewTimer);
     previewRequest?.abort();
-    preview = '';
+    if (!sameEntry) {
+      renderedPreview = undefined;
+      preview = '';
+    }
     previewError = '';
     document = entry;
     categoryText = (entry.meta.categories || []).join(', ');
@@ -159,7 +176,7 @@
     slugEdited = Boolean(entry.slug);
     changed = false;
     replaceSource();
-    richEditor?.load(entry.markdown, true);
+    richEditor?.load(entry.markdown, !sameEntry);
     await tick();
     queuePreview();
   }
@@ -280,7 +297,8 @@
       try { localStorage.setItem(lastRouteKey, path); } catch { /* Direct bookmarks still work. */ }
       await goto(path, { replaceState: true, reset: false });
     }
-    await loadWorkspace();
+    await loadEntries();
+    refreshGitStatus();
   }
 
   function saveLocally() {
@@ -313,9 +331,11 @@
   }
 
   async function selectSourcePane(pane) {
+    const wasSource = editorMode === 'source';
     sourcePane = pane;
     await changeMode('source');
     await tick();
+    if (wasSource) queuePreview();
     if (pane === 'markdown') editor?.requestMeasure();
   }
 
@@ -364,7 +384,7 @@
           richEditor.insertMedia(media, filename);
         }
       }
-      await loadWorkspace();
+      refreshGitStatus();
     });
   }
 
@@ -397,7 +417,7 @@
     navigation = saved.navigation;
     navigationRevision = saved.revision;
     navigationDirty = false;
-    await loadWorkspace();
+    refreshGitStatus();
   }
 
   function startJob(kind) {
@@ -405,30 +425,72 @@
       if (changed) await save();
       if (navigationDirty) await saveNavigation();
       job = await api(kind, kind === 'publish' ? { message } : {});
+      scheduleJobPoll(0);
     });
   }
 
   async function pollJob() {
+    if (checkingJob) return;
+    checkingJob = true;
     const before = job;
     try {
       const latest = await api('job');
       if (!stopped && job === before) {
-        job = latest;
+        if (JSON.stringify(latest) !== JSON.stringify(before)) job = latest;
         jobConnection = '';
         if (latest && latest.state !== 'running' && (before?.state === 'running' || latest.id !== before?.id)) {
-          await loadWorkspace();
+          refreshGitStatus();
         }
       }
     } catch {
       if (jobRunning) jobConnection = 'Waiting to reconnect to the CMS…';
     } finally {
-      if (!stopped) jobTimer = setTimeout(pollJob, 1000);
+      checkingJob = false;
+      if (!stopped) scheduleJobPoll(jobRunning ? 1000 : 15_000);
     }
+  }
+
+  function scheduleJobPoll(delay) {
+    clearTimeout(jobTimer);
+    jobTimer = setTimeout(pollJob, delay);
   }
 
   function warnUnsaved(event) {
     if (storageError && (changed || navigationDirty)) event.preventDefault();
   }
+
+  $effect(() => {
+    if (!activeRoute || showNavigation || !canEditBody || editorMode !== 'visual' || RichEditor) return;
+    import('./RichEditor.svelte').then(({ default: component }) => {
+      if (!stopped) RichEditor = component;
+    }).catch((error) => notice = error.message);
+  });
+
+  $effect(() => {
+    if (!activeRoute || showNavigation || !canEditBody || editorMode !== 'source' || sourcePane !== 'markdown') return;
+    sourceLoading ??= Promise.all([
+      import('codemirror'),
+      import('@codemirror/state'),
+      import('@codemirror/lang-markdown'),
+      import('@codemirror/language-data')
+    ]).then(([{ EditorView, basicSetup }, { Compartment }, { markdown }, { languages }]) => {
+      if (stopped) return;
+      const editable = new Compartment();
+      editor = new EditorView({
+        doc: document.markdown,
+        extensions: [basicSetup, editable.of(EditorView.editable.of(!operation)), markdown({ codeLanguages: languages }),
+          EditorView.lineWrapping, EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged && !synchronizing) updateMarkdown(update.state.doc.toString());
+          })],
+        parent: editorHost
+      });
+      setSourceEditable = (enabled) => editor.dispatch({ effects: editable.reconfigure(EditorView.editable.of(enabled)) });
+    }).catch((error) => {
+      sourceLoading = undefined;
+      notice = error.message;
+    });
+  });
 
   onMount(() => {
     const syncLayout = ({ matches }) => {
@@ -454,18 +516,8 @@
     viewport?.addEventListener('scroll', positionHeader);
     compactLayout.addEventListener('change', positionHeader);
 
-    editor = new EditorView({
-      doc: document.markdown,
-      extensions: [basicSetup, editable.of(EditorView.editable.of(true)), markdownLanguage({ codeLanguages: languages }), EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
-        EditorView.updateListener.of((update) => {
-          if (!update.docChanged || synchronizing) return;
-          updateMarkdown(update.state.doc.toString());
-        })],
-      parent: editorHost
-    });
     async function initialize() {
-      loadWorkspace().catch(() => {
+      loadEntries().catch(() => {
         if (!notice) notice = 'The content list could not be loaded. You can still edit the open entry.';
       });
       if (page.url.pathname === '/') {
@@ -481,9 +533,14 @@
     action('Loading workspace…', initialize);
     queuePreview();
     pollJob();
+    const checkVisibleJob = () => {
+      if (!window.document.hidden) scheduleJobPoll(0);
+    };
+    window.document.addEventListener('visibilitychange', checkVisibleJob);
     return () => {
       stopped = true;
       clearTimeout(jobTimer);
+      window.document.removeEventListener('visibilitychange', checkVisibleJob);
       clearTimeout(previewTimer);
       previewRequest?.abort();
       compactLayout.removeEventListener('change', syncLayout);
@@ -492,7 +549,7 @@
       viewport?.removeEventListener('scroll', positionHeader);
       headerObserver.disconnect();
       window.document.documentElement.style.removeProperty('--cms-header-height');
-      editor.destroy();
+      editor?.destroy();
     };
   });
 </script>
@@ -526,7 +583,7 @@
         {/each}
       </ul>
     {/each}
-    <details class="git-status">
+    <details class="git-status" ontoggle={refreshGitStatus}>
       <summary>Git status</summary>
       <pre>{details}</pre>
       <label>Commit message<input bind:value={message} /></label>
@@ -666,8 +723,10 @@
           {/if}
         </div>
         <div hidden={!canEditBody || editorMode !== 'visual'}>
-          <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
-            onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} reading={!isPage} />
+          {#if RichEditor}
+            <RichEditor bind:this={richEditor} initialMarkdown={document.markdown} onChange={updateMarkdown}
+              onFiles={uploadFiles} disabled={Boolean(operation)} {writesLocked} {pagePath} reading={!isPage} />
+          {/if}
         </div>
         <div class="editor" hidden={!canEditBody || editorMode !== 'source' || sourcePane !== 'markdown'} bind:this={editorHost}></div>
         {#if showPreview}

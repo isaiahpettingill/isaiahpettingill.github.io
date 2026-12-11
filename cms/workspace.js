@@ -63,7 +63,7 @@ export async function readEntry(collection, slug) {
   return { collection, slug, ...entry, quarto, revision };
 }
 
-export async function listContent() {
+export async function listContent({ includeRevision = true } = {}) {
   const entries = await Promise.all(collections.map(async (collection) => {
     const files = await readdir(join(contentRoot, collection), { recursive: collection === 'pages', withFileTypes: true }).catch((error) => {
       if (error.code === 'ENOENT') return [];
@@ -72,11 +72,16 @@ export async function listContent() {
     return Promise.all(files.filter((file) => file.isFile() && file.name.endsWith('.md')).map(async (file) => {
       const directory = join(contentRoot, collection);
       const relativePath = join(file.parentPath, file.name).slice(directory.length + 1);
-      const { slug, meta, revision } = await readEntry(collection, relativePath.slice(0, -3).split(sep).join('/'));
+      const slug = relativePath.slice(0, -3).split(sep).join('/');
+      if (!includeRevision) {
+        const source = await readOptional(paths(collection, slug).markdownPath);
+        return source === null ? null : { collection, slug, meta: parseEntry(source).meta };
+      }
+      const { meta, revision } = await readEntry(collection, slug);
       return { collection, slug, meta, revision };
     }));
   }));
-  return entries.flat();
+  return entries.flat().filter(Boolean);
 }
 
 let busy = false;
