@@ -232,8 +232,8 @@
 
   function add() {
     if (panel === 'tweet') {
-      const tweet = twitterPostBlock(html);
-      if (!tweet) { error = 'Paste the embed HTML for an X or Twitter post.'; return; }
+      const tweet = twitterPostBlock(html, { allowText: true });
+      if (!tweet) { error = 'Paste an X or Twitter post URL or embed.'; return; }
       insertSource(tweet);
     } else if (panel === 'html') {
       const cleaned = cleanHtml(html).trim();
@@ -326,7 +326,7 @@
     <form class="rich-insert-form" onsubmit={(event) => { event.preventDefault(); add(); }}
       onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); closePanel(); } }}>
       {#if panel === 'tweet'}
-        <label>Twitter Post embed HTML<textarea rows="5" bind:value={html}></textarea></label>
+        <label>Twitter Post embed or URL<textarea rows="5" bind:value={html}></textarea></label>
       {:else if panel === 'html'}
         <label>HTML snippet<textarea rows="5" bind:value={html}></textarea></label>
         <label class="check"><input type="checkbox" bind:checked={keepHtml} /> Keep as an HTML block in Markdown</label>

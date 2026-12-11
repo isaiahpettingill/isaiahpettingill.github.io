@@ -13,9 +13,9 @@ export function cleanHtml(html) {
   });
 }
 
-export function twitterPostBlock(html) {
-  if (!html.includes('twitter-tweet')) return '';
-  const doc = new DOMParser().parseFromString(cleanHtml(html), 'text/html');
+export function twitterPostBlock(input, { allowText = false } = {}) {
+  if (!allowText && !/twitter-tweet|platform\.(?:twitter|x)\.com\/widgets\.js/i.test(input)) return '';
+  const doc = new DOMParser().parseFromString(cleanHtml(input), 'text/html');
   const quote = doc.querySelector('blockquote.twitter-tweet');
   for (const link of [...(quote?.querySelectorAll('a[href]') ?? [])].reverse()) {
     const post = twitterPost(link.getAttribute('href'));
@@ -24,7 +24,25 @@ export function twitterPostBlock(html) {
     // Keep blank lines inside the Markdown HTML block.
     return quote.outerHTML.replace(/\r?\n/g, '&#10;');
   }
-  return '';
+
+  const text = doc.body.textContent.trim();
+  const urls = [...text.matchAll(/https?:\/\/[^\s<>"'\]\)]+/gi)].reverse();
+  const match = urls.find(([href]) => twitterPost(href));
+  if (!match) return '';
+  const [href] = match;
+  const post = twitterPost(href);
+  const block = quote ?? doc.createElement('blockquote');
+  block.classList.add('twitter-tweet');
+  const markdownLink = [...text.matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/gi)]
+    .find(([, , target]) => target === href);
+  const paragraph = doc.createElement('p');
+  paragraph.textContent = (markdownLink ? text.replace(markdownLink[0], '') : text.replace(href, ''))
+    .replace(/^> ?/gm, '').replace(/&(?:amp;)?mdash;/gi, '—').trim();
+  const link = doc.createElement('a');
+  link.href = post.url;
+  link.textContent = markdownLink?.[1] || 'View original post';
+  block.replaceChildren(...(paragraph.textContent ? [paragraph, doc.createTextNode(' ')] : []), link);
+  return block.outerHTML.replace(/\r?\n/g, '&#10;');
 }
 
 const protectedBlock = /^(?:\{\{<\s*(?:iframe|marimo|molab|video|audio)\s+[^\n]+?>\}\}[ \t]*(?:\r?\n|$)|\$\$[\s\S]+?\$\$[ \t]*(?:\r?\n|$)|(:{3,})[ \t]*\{\.callout-(?:note|tip|important|warning|caution)\}[^\n]*\r?\n[\s\S]+?^\1[ \t]*(?:\r?\n|$)|\[\^[^\]\n]+\]:[^\n]*(?:\n(?: {2,}|\t)[^\n]*)*(?:\r?\n|$))/m;
