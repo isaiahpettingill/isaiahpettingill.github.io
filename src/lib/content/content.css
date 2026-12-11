@@ -84,3 +84,6 @@
 .article-content .content-embed { border: 1px solid var(--border); text-align: right; }
 .article-content .embed-fullscreen { display: inline-block; padding: .3rem .65rem; font-size: .85rem; }
 .article-content iframe { display: block; width: 100%; background: var(--muted); }
+.article-content .twitter-post { max-width: 34rem; margin-inline: auto; }
+.article-content .twitter-post-fallback p { white-space: pre-line; }
+.article-content .twitter-post figcaption { margin-top: .4rem; }

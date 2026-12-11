@@ -18,7 +18,7 @@
   import { TaskItem, TaskList } from '@tiptap/extension-list';
   import { webUrl } from '../src/lib/content/model.js';
   import { editorLinkHref, linkAt, linkVisitUrl } from './editor-links.js';
-  import { cleanHtml, RawHtml, SourceBlock, SourceInline } from './rich-markdown.js';
+  import { cleanHtml, twitterPostBlock, RawHtml, SourceBlock, SourceInline } from './rich-markdown.js';
 
   let { initialMarkdown, onChange, onFiles, disabled, writesLocked, pagePath, reading = false } = $props();
   let host = $state();
@@ -120,8 +120,14 @@
             onFiles(files);
             return true;
           }
-          if (!clipboard.getData('text/html')) {
-            const text = clipboard.getData('text/plain').trim();
+          const markup = clipboard.getData('text/html');
+          const text = clipboard.getData('text/plain').trim();
+          const tweet = twitterPostBlock(text) || twitterPostBlock(markup);
+          if (tweet) {
+            insertSource(tweet);
+            return true;
+          }
+          if (!markup) {
             if (/^<(?:[a-z][\w-]*[\s/>]|!--)/i.test(text) && /[<>]$/.test(text)) {
               editor.commands.insertContent(cleanHtml(text), { contentType: 'html' });
               return true;
@@ -225,7 +231,11 @@
   }
 
   function add() {
-    if (panel === 'html') {
+    if (panel === 'tweet') {
+      const tweet = twitterPostBlock(html);
+      if (!tweet) { error = 'Paste the embed HTML for an X or Twitter post.'; return; }
+      insertSource(tweet);
+    } else if (panel === 'html') {
       const cleaned = cleanHtml(html).trim();
       if (!cleaned) { error = 'Enter an HTML snippet with content.'; return; }
       if (keepHtml) insertSource(cleaned);
@@ -295,6 +305,7 @@
         <button type="button" onclick={() => choose('iframe')}><PanelTop size={16} aria-hidden="true" /> Iframe</button>
         <button type="button" onclick={() => choose('molab')}><Notebook size={16} aria-hidden="true" /> molab / marimo</button>
         <button type="button" onclick={() => choose('html')}><FileCode size={16} aria-hidden="true" /> Paste HTML</button>
+        <button type="button" onclick={() => choose('tweet')}><Quote size={16} aria-hidden="true" /> Twitter Post</button>
         <button type="button" onclick={() => { menu.open = false; editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); }}><Table2 size={16} aria-hidden="true" /> Table</button>
       </div>
     </details>
@@ -314,7 +325,9 @@
   {#if panel}
     <form class="rich-insert-form" onsubmit={(event) => { event.preventDefault(); add(); }}
       onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); closePanel(); } }}>
-      {#if panel === 'html'}
+      {#if panel === 'tweet'}
+        <label>Twitter Post embed HTML<textarea rows="5" bind:value={html}></textarea></label>
+      {:else if panel === 'html'}
         <label>HTML snippet<textarea rows="5" bind:value={html}></textarea></label>
         <label class="check"><input type="checkbox" bind:checked={keepHtml} /> Keep as an HTML block in Markdown</label>
       {:else}
@@ -323,7 +336,7 @@
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="toolbar">
-        <button type="submit" class="primary" {disabled}>{editingLink ? 'Save link' : `Insert ${panel === 'html' ? 'HTML' : panel}`}</button>
+        <button type="submit" class="primary" {disabled}>{editingLink ? 'Save link' : `Insert ${panel === 'html' ? 'HTML' : panel === 'tweet' ? 'Twitter Post' : panel}`}</button>
         {#if visitHref}
           <a class="rich-visit-link" href={visitHref} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> Open link</a>
         {/if}

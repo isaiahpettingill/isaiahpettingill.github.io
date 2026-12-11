@@ -5,6 +5,7 @@ import sanitize from 'sanitize-html';
 import katex from 'katex';
 import hljs from 'highlight.js';
 import { webUrl } from './model.js';
+import { twitterPost } from './twitter-post.js';
 
 function mathExtension(name, level, pattern) {
   return {
@@ -118,6 +119,22 @@ export function renderContent({ markdown: source = '', quarto = '' }) {
         sandbox: local ? 'allow-scripts allow-forms allow-downloads' : 'allow-scripts allow-same-origin allow-forms allow-downloads',
         height: /^\d{2,4}$/.test(frame.attr('height') || '') ? frame.attr('height') : '480'
       })));
+  });
+  root.find('blockquote.twitter-tweet').each((_, node) => {
+    const quote = $(node);
+    const post = quote.find('a[href]').toArray().reverse()
+      .map((link) => twitterPost($(link).attr('href'))).find(Boolean);
+    if (!post) return;
+    const widgetUrl = new URL('https://platform.twitter.com/embed/Tweet.html');
+    widgetUrl.search = new URLSearchParams({ id: post.id, dnt: 'true' }).toString();
+    const fallback = $('<details class="twitter-post-fallback"><summary>Post text</summary></details>').append(quote.clone());
+    quote.replaceWith($('<figure class="twitter-post"></figure>')
+      .append($('<iframe loading="lazy" height="560" title="Twitter Post"></iframe>').attr({
+        src: widgetUrl.href,
+        sandbox: 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'
+      }))
+      .append(fallback)
+      .append($('<figcaption><a>View on X ↗</a></figcaption>').find('a').attr('href', post.url).end()));
   });
   root.find('video, audio').attr({ controls: '', preload: 'metadata' }).removeAttr('autoplay');
   root.find('table').wrap('<div class="table-scroll"></div>');

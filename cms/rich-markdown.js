@@ -1,5 +1,6 @@
 import { Node } from '@tiptap/core';
 import { webUrl } from '../src/lib/content/model.js';
+import { twitterPost } from '../src/lib/content/twitter-post.js';
 import DOMPurify from 'dompurify';
 
 export function cleanHtml(html) {
@@ -12,10 +13,25 @@ export function cleanHtml(html) {
   });
 }
 
+export function twitterPostBlock(html) {
+  if (!html.includes('twitter-tweet')) return '';
+  const doc = new DOMParser().parseFromString(cleanHtml(html), 'text/html');
+  const quote = doc.querySelector('blockquote.twitter-tweet');
+  for (const link of [...(quote?.querySelectorAll('a[href]') ?? [])].reverse()) {
+    const post = twitterPost(link.getAttribute('href'));
+    if (!post) continue;
+    link.href = post.url;
+    // Keep blank lines inside the Markdown HTML block.
+    return quote.outerHTML.replace(/\r?\n/g, '&#10;');
+  }
+  return '';
+}
+
 const protectedBlock = /^(?:\{\{<\s*(?:iframe|marimo|molab|video|audio)\s+[^\n]+?>\}\}[ \t]*(?:\r?\n|$)|\$\$[\s\S]+?\$\$[ \t]*(?:\r?\n|$)|(:{3,})[ \t]*\{\.callout-(?:note|tip|important|warning|caution)\}[^\n]*\r?\n[\s\S]+?^\1[ \t]*(?:\r?\n|$)|\[\^[^\]\n]+\]:[^\n]*(?:\n(?: {2,}|\t)[^\n]*)*(?:\r?\n|$))/m;
 const protectedInline = /^(?:\$(?![\s$])[^$\n]+?(?<!\s)\$(?![\d$])|\[\^[^\]\n]+\])/;
 
 function labelFor(source) {
+  if (/^<blockquote\b[^>]*\btwitter-tweet\b/i.test(source)) return 'Twitter Post';
   return ({ iframe: 'Iframe', molab: 'molab notebook', marimo: 'marimo notebook', video: 'Video', audio: 'Audio' })[
     source.match(/^(?:\{\{<\s*|<)([a-z]+)/i)?.[1]
   ] || (source.startsWith('<') ? 'HTML snippet' : 'Markdown block');

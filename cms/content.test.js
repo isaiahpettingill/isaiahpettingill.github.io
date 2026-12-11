@@ -3,6 +3,21 @@ import { test } from 'node:test';
 import { isCustomPage, parseEntry, serializeEntry } from '../src/lib/content/model.js';
 import { renderContent } from '../src/lib/content/render.js';
 import { validateNavigation } from '../src/lib/content/navigation.js';
+import { load } from 'cheerio';
+
+test('embeds an X post from copied HTML and keeps the original text as a fallback', () => {
+  const quote = '<blockquote class="twitter-tweet"><p>First paragraph.&#10;&#10;Second paragraph.</p><a href="https://x.com/example/status/123?ref_src=test">Date</a></blockquote>';
+  const $ = load(renderContent({ markdown: quote + '\n<script src="https://platform.x.com/widgets.js"></script>' }));
+  const frame = $('.twitter-post iframe');
+  const widget = new URL(frame.attr('src'));
+  assert.equal(widget.origin, 'https://platform.twitter.com');
+  assert.equal(widget.searchParams.get('id'), '123');
+  assert.equal(frame.attr('loading'), 'lazy');
+  assert.equal($('.twitter-post-fallback blockquote p').text(), 'First paragraph.\n\nSecond paragraph.');
+  assert.equal($('.twitter-post figcaption a').attr('href'), 'https://x.com/example/status/123');
+  assert.equal($('script').length, 0);
+  assert.doesNotMatch(renderContent({ markdown: quote.replace('x.com', 'x.com.example.net') }), /<iframe/);
+});
 
 test('round trips optional CMS metadata and validates links', () => {
   const meta = {
